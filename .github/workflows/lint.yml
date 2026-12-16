@@ -11,4 +11,5 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Installing lint library
-        run: npm init @eslint/config@latest
+        run: npm i @eslint/config@latest
+
