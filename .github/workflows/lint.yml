@@ -22,6 +22,8 @@ jobs:
         run: npm ci 
         
     # running lint
-      - name: run lint library
-        run: npm run lint
-
+      - name: Check syntax error
+        run: node --check app.js
+    # run eslint
+      - name: Run ESlint
+        run: npx eslint
