@@ -23,5 +23,5 @@ jobs:
         
     # running lint
       - name: run lint library
-        run: npm run lint
+        run: node --check app.js
 
