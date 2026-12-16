@@ -1,0 +1,14 @@
+name: Auto Linter
+on:
+ push:
+   paths: "*.js"
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone Nodejs Code
+        uses: actions/checkout@7
+
+      - name: Installing lint library
+        run: npm init @eslint/config@latest
