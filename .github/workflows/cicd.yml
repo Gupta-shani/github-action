@@ -10,18 +10,21 @@ jobs:
       - name: cloning
         run: echo "Cloning code from github url"
   build:
+    needs: [code]
     name: build-code
     runs-on: ubuntu-latest
     steps:
       - name: building
         run: echo "Build Successfully Completed"
   test:
+    needs: [build]
     name: code-test
     runs-on: ubuntu-latest
     steps:
       - name: testing
         run: echo " Testing code"
   deploy:
+    needs: [build,test]
     name: deploy-code
     runs-on: ubuntu-latest
     steps:
