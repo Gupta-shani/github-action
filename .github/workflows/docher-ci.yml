@@ -18,7 +18,7 @@ jobs:
           password: ${{secrets.DOCKERHUB_TOKEN}}
 
       - name: Build and Push
-        uses: docker/build-push-actions@v7
+        uses: docker/build-push-action@v7
         with:
           push: true
           tags: ${{vars.DOCKERHUB_USERNAME}}/docker-action-api:latest
