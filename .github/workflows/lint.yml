@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Clone Nodejs Code
-        uses: actions/checkout@4
+        uses: actions/checkout@v7
 
       - name: Installing lint library
         run: npm init @eslint/config@latest
