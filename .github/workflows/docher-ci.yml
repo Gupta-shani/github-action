@@ -1,7 +1,8 @@
 name: Docker-CI
 
 on:
-  workflow_dispatch: 
+  push:
+    branches: [main]
 
 jobs:
   build-and-push:
@@ -16,4 +17,10 @@ jobs:
           username: ${{vars.DOCKERHUB_USERNAME}}
           password: ${{secrets.DOCKERHUB_TOKEN}}
 
+      - name: Build and Push
+        uses: docker/build-push-actions@v7
+        with:
+          push: true
+          tags: ${{vars.DOCKERHUB_USERNAME}}/docker-action-api:latest
+          
     
