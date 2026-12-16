@@ -5,6 +5,6 @@ const app = express();
 const PORT = 5000
 
 
-app.lesten(PORT,()=>{
+app.listen(PORT, () => {
   console.log("App is listening on : ", PORT)
 })
