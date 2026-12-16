@@ -7,9 +7,21 @@ jobs:
   code:
     runs-on: ubuntu-latest
     steps:
+    # cloning node code from main branch because this file is in main branch
       - name: Clone Nodejs Code
         uses: actions/checkout@v7
 
-      - name: Installing lint library
-        run: npm i @eslint/config@latest
+    # Installing Node js to our ephemeral container
+      - name: Installing node js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+    # instlling Dependency
+      - name: Intalling Dependency
+        run: npm ci 
+        
+    # running lint
+      - name: run lint library
+        run: npm run lint
 
