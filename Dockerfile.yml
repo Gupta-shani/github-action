@@ -12,6 +12,6 @@ WORKDIR /src
 
 COPY --from=builder --chown=node:node /src/dist ./dist
 
-COPY --form=builder --chown=node:node /src/node_modules ./node_modules
+COPY --from=builder --chown=node:node /src/node_modules ./node_modules
 
 CMD ["node","dist/app.js"]
