@@ -1,4 +1,4 @@
-// This code is only for test auto linter    
+// This code is only for test auto linter  
 import express from 'express';
 const app = express();
 const PORT = 5000
