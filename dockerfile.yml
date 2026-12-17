@@ -14,4 +14,4 @@ COPY --from=builder --chown=node:node /src/dist ./dist
 
 COPY --form=builder --chown=node:node /src/node_modules ./node_modules
 
-CMD ["dist/app.js"]
+CMD ["node","dist/app.js"]
