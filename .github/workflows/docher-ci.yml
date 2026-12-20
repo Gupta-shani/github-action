@@ -5,6 +5,26 @@ on:
     branches: [main]
 
 jobs:
+  linting-code:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Node.js Setup
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+        # ESLisnt and prettier must be in `package.json`
+      - name: Installing Dependencies
+        run: npm ci
+      
+      - name: Run Linters
+        uses: wearrequired/lint-action@v3
+        with:
+          eslint: true
+          prettier: true
+  
   build-and-push:
     runs-on: ubuntu-latest
     steps:
