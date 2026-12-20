@@ -15,6 +15,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+      
+      - name: Installing eslint and prettier
+        run: npm install eslint prettier
+      
         # ESLisnt and prettier must be in `package.json`
       - name: Installing Dependencies
         run: npm ci
