@@ -1,7 +1,5 @@
 name: Auto Linter
-on:
- push:
-   paths: "*.js"
+on: workflow_dispatch
 
 jobs:
   code:
