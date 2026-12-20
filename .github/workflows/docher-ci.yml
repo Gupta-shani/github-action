@@ -20,7 +20,7 @@ jobs:
         run: npm ci
       
       - name: Run Linters
-        uses: wearrequired/lint-action@v3
+        uses: wearerequired/lint-action@v3
         with:
           eslint: true
           prettier: true
