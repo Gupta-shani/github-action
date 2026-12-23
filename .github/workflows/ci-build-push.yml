@@ -21,6 +21,7 @@ jobs:
 
       - name: Install NOde js dependency
         run: npm ci
+        working-directory: api
 
       - name: Run Liner 
         uses: wearerequired/lint-action@v3
