@@ -27,7 +27,7 @@ jobs:
         run: npm run test
 
       - name: Run Formatter 
-        uses: format
+        run: npm run format
         
 
   build-push:
