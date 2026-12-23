@@ -46,6 +46,7 @@ jobs:
    
     - name: building-and-pushing
       uses: docker/build-push-action@v7
+      context: api
       with:
         push: true 
         tags: ${{vars.DOCKERHUB_USERNAME}}/gis-api:latest
