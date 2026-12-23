@@ -11,7 +11,9 @@ describe('plot numbers', () => {
   });
 
   it('reads the new number from a changed Plot_No field, in any case', () => {
-    const change = (property: string, value: unknown, changed = true) => ({ f: { property, new: value, changed } });
+    const change = (property: string, value: unknown, changed = true) => ({
+      f: { property, new: value, changed },
+    });
     expect(changedPlotNo(change('Plot_No', '45A'))).toBe('45A');
     expect(changedPlotNo(change('PLOTNO', 7))).toBe('7');
     expect(changedPlotNo(change('Plot_No', '45A', false))).toBeNull();

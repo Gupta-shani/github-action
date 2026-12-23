@@ -40,7 +40,12 @@ export interface LogEntry {
  * One row of survey.log, the survey history kept forever. Written in the transaction of the change it describes (opened with
  * GisAccess.tx, so the session's role, channel and device come from survey.session_info()).
  */
-export async function writeLog(tx: Pick<Tx, 'execute'>, client: ClientInfo, actor: Actor, entry: LogEntry): Promise<void> {
+export async function writeLog(
+  tx: Pick<Tx, 'execute'>,
+  client: ClientInfo,
+  actor: Actor,
+  entry: LogEntry,
+): Promise<void> {
   await tx.execute(sql`
     INSERT INTO survey.log (event, scheme_cd, layer_id, feature_id, submission_id, form_id, user_id, role_id, session_id,
                             request_id, channel, device_id, ip_address, reason, detail)

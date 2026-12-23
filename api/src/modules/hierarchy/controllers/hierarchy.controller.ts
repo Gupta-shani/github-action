@@ -40,7 +40,11 @@ export class HierarchyController {
 
   /** One page of the schemes, by zone and words. */
   @Get('projects')
-  projects(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query() query: ProjectListQuery) {
+  projects(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query() query: ProjectListQuery,
+  ) {
     return this.hierarchy.projects(user, client, query);
   }
 

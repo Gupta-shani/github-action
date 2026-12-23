@@ -31,12 +31,14 @@ describe('passwordViolation', () => {
     );
   });
 
-  it.each(['My-Password#2026', 'Admin@Office-12', 'Qwerty#Lucknow9', 'Abc-123456-Xyz!'])(
-    'rejects a password with a common word or run: %s',
-    (password) => {
-      expect(check(password)).toMatch(/common words/);
-    },
-  );
+  it.each([
+    'My-Password#2026',
+    'Admin@Office-12',
+    'Qwerty#Lucknow9',
+    'Abc-123456-Xyz!',
+  ])('rejects a password with a common word or run: %s', (password) => {
+    expect(check(password)).toMatch(/common words/);
+  });
 
   it('rejects a password containing the username in any letter case', () => {
     expect(check('X-RAVI.kumar-1a')).toMatch(/username/);

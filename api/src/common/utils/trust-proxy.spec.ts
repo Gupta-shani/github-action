@@ -32,7 +32,11 @@ describe('trustProxies', () => {
 
   it('by default believes only a proxy on this host', async () => {
     const forwarded = { 'x-forwarded-for': '203.0.113.7' };
-    expect(await clientIp(forwarded, '127.0.0.1', DEFAULT_TRUSTED_PROXIES)).toBe('203.0.113.7');
-    expect(await clientIp(forwarded, '172.18.0.3', DEFAULT_TRUSTED_PROXIES)).toBe('172.18.0.3');
+    expect(
+      await clientIp(forwarded, '127.0.0.1', DEFAULT_TRUSTED_PROXIES),
+    ).toBe('203.0.113.7');
+    expect(
+      await clientIp(forwarded, '172.18.0.3', DEFAULT_TRUSTED_PROXIES),
+    ).toBe('172.18.0.3');
   });
 });

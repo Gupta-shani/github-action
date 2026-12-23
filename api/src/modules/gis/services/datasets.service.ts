@@ -127,7 +127,8 @@ export class DatasetsService implements OnModuleInit {
   /** Every file the caller may see, newest first, for the map (at most 500). */
   list(actor: Actor, client: ClientInfo) {
     return this.access.tx(actor, client, async (tx) => {
-      const { rows } = await tx.execute(sql`${this.listed()} ${this.visible(client)}
+      const { rows } =
+        await tx.execute(sql`${this.listed()} ${this.visible(client)}
          ORDER BY d.updated_at DESC, d.dataset_id DESC
          LIMIT 500`);
       return rows;
@@ -138,7 +139,11 @@ export class DatasetsService implements OnModuleInit {
    * One page of the GIS files screen, newest first: the files of schemes and zones (a village's own file is on the Villages
    * screen), of one zone, holding the words in the name, place, villages, description or uploader.
    */
-  search(actor: Actor, client: ClientInfo, q: DatasetSearchQuery): Promise<Page<Record<string, unknown>>> {
+  search(
+    actor: Actor,
+    client: ClientInfo,
+    q: DatasetSearchQuery,
+  ): Promise<Page<Record<string, unknown>>> {
     return this.access.tx(actor, client, (tx) =>
       paged(
         tx,
@@ -163,7 +168,10 @@ export class DatasetsService implements OnModuleInit {
   }
 
   /** The zones of the files on the GIS files screen, A to Z, for its zone filter. */
-  zones(actor: Actor, client: ClientInfo): Promise<{ cd: number; name: string }[]> {
+  zones(
+    actor: Actor,
+    client: ClientInfo,
+  ): Promise<{ cd: number; name: string }[]> {
     return this.access.tx(actor, client, async (tx) => {
       const { rows } = await tx.execute<{ cd: number; name: string }>(sql`
         SELECT DISTINCT d.zone_cd::int AS cd, COALESCE(place.zone_name, '') AS name
@@ -196,7 +204,8 @@ export class DatasetsService implements OnModuleInit {
    */
   private visible(client: ClientInfo) {
     const env = this.access.env(client);
-    const may = (permission: GisPermission) => sql`(master.authorize(${permission}, k.scheme_cd, k.attrs, ${env}::jsonb)).allowed`;
+    const may = (permission: GisPermission) =>
+      sql`(master.authorize(${permission}, k.scheme_cd, k.attrs, ${env}::jsonb)).allowed`;
     return sql`
           FROM gis.datasets d
           JOIN auth.users u ON u.user_id = d.created_by
@@ -256,7 +265,10 @@ export class DatasetsService implements OnModuleInit {
   }
 
   /** Stores the upload in a private temporary directory, bounded in size, and returns its size and SHA-256. */
-  receive(stream: Readable & { truncated?: boolean }, fileName: string): Promise<ReceivedFile> {
+  receive(
+    stream: Readable & { truncated?: boolean },
+    fileName: string,
+  ): Promise<ReceivedFile> {
     return receiveUpload(stream, fileName, this.tmp, this.maxBytes);
   }
 
@@ -287,7 +299,15 @@ export class DatasetsService implements OnModuleInit {
               await this.access.refusalMessage(tx, decision),
             );
           }
-          return this.addFile(tx, actor, client, { ...fields, nodeCd: node.cd }, file, checked, (stored) => (key = stored));
+          return this.addFile(
+            tx,
+            actor,
+            client,
+            { ...fields, nodeCd: node.cd },
+            file,
+            checked,
+            (stored) => (key = stored),
+          );
         })
         .catch(async (error: unknown) => {
           if (key) await this.storage.remove(key);
@@ -326,7 +346,11 @@ export class DatasetsService implements OnModuleInit {
       'DATA',
       'GIS_FILE_UPLOADED',
       'SUCCESS',
-      { ...this.fileDetail(id, importId, fields.name, file, checked), nodeCd: fields.nodeCd, villageIds: fields.villageIds },
+      {
+        ...this.fileDetail(id, importId, fields.name, file, checked),
+        nodeCd: fields.nodeCd,
+        villageIds: fields.villageIds,
+      },
       tx,
     );
     return { id, importId };
@@ -346,13 +370,19 @@ export class DatasetsService implements OnModuleInit {
     onKey: (key: string) => void,
   ): Promise<{ id: number; importId: number }> {
     const { rows: source } = await tx.execute<{
-      key: string; fileName: string; size: number; sha256: Buffer; format: string; entries: unknown;
+      key: string;
+      fileName: string;
+      size: number;
+      sha256: Buffer;
+      format: string;
+      entries: unknown;
     }>(sql`
       SELECT storage_key AS key, original_filename AS "fileName", file_size::float8 AS size, file_sha256 AS sha256,
              source_format AS format, source_entries AS entries
         FROM gis.imports WHERE import_id = ${sourceImportId}`);
     const original = source[0];
-    if (!original) throw new BadRequestException('The stored file was not found');
+    if (!original)
+      throw new BadRequestException('The stored file was not found');
     const id = await this.insertFile(tx, actor, fields);
     const extension = original.key.slice(original.key.lastIndexOf('.') + 1);
     const key = `gis/originals/${id}/v1-${randomUUID()}.${extension}`;
@@ -378,9 +408,16 @@ export class DatasetsService implements OnModuleInit {
       'GIS_FILE_UPLOADED',
       'SUCCESS',
       {
-        datasetId: id, importId, name: fields.name, fileName: original.fileName, bytes: original.size,
-        sha256: original.sha256.toString('hex'), format: original.format, nodeCd: fields.nodeCd,
-        villageIds: fields.villageIds, copiedFromImportId: sourceImportId,
+        datasetId: id,
+        importId,
+        name: fields.name,
+        fileName: original.fileName,
+        bytes: original.size,
+        sha256: original.sha256.toString('hex'),
+        format: original.format,
+        nodeCd: fields.nodeCd,
+        villageIds: fields.villageIds,
+        copiedFromImportId: sourceImportId,
       },
       tx,
     );
@@ -388,7 +425,11 @@ export class DatasetsService implements OnModuleInit {
   }
 
   /** The dataset row of a new file at its place, with the villages it lies in. */
-  private async insertFile(tx: Tx, actor: Actor, fields: DatasetFields): Promise<number> {
+  private async insertFile(
+    tx: Tx,
+    actor: Actor,
+    fields: DatasetFields,
+  ): Promise<number> {
     const { rows } = await tx.execute<{ id: number }>(sql`
       INSERT INTO gis.datasets (name, description, scheme_cd, created_by, updated_by)
       VALUES (${fields.name}, ${fields.description}, ${fields.nodeCd}, ${actor.userId}, ${actor.userId})
@@ -451,7 +492,11 @@ export class DatasetsService implements OnModuleInit {
             {
               datasetId: id,
               from: { name: dataset.name, nodeCd: dataset.nodeCd },
-              to: { name: fields.name, nodeCd: node.cd, villageIds: fields.villageIds },
+              to: {
+                name: fields.name,
+                nodeCd: node.cd,
+                villageIds: fields.villageIds,
+              },
             },
             tx,
           );
@@ -527,10 +572,14 @@ export class DatasetsService implements OnModuleInit {
    */
   private requireUploaded(dataset: DatasetRow): void {
     if (dataset.sourceFormat === 'SURVEY') {
-      throw new BadRequestException('This file is made by surveys and holds their plots: it cannot be edited or deleted');
+      throw new BadRequestException(
+        'This file is made by surveys and holds their plots: it cannot be edited or deleted',
+      );
     }
     if (dataset.nodeCd < 0) {
-      throw new BadRequestException('This is the file of a village: replace or delete it on the Villages screen');
+      throw new BadRequestException(
+        'This is the file of a village: replace or delete it on the Villages screen',
+      );
     }
   }
 
@@ -596,7 +645,11 @@ export class DatasetsService implements OnModuleInit {
   }
 
   /** The file lies in exactly these villages afterwards. Each must be an active village. */
-  private async setVillages(tx: Tx, datasetId: number, villageIds: number[]): Promise<void> {
+  private async setVillages(
+    tx: Tx,
+    datasetId: number,
+    villageIds: number[],
+  ): Promise<void> {
     const ids = sql`ARRAY[${sql.join(
       villageIds.map((id) => sql`${id}`),
       sql`, `,
@@ -616,10 +669,7 @@ export class DatasetsService implements OnModuleInit {
   }
 
   /** An active node by its code, with the level it sits at (1-7, or 8 for a node that is only a leaf). */
-  private async node(
-    tx: Tx,
-    cd: number,
-  ): Promise<{ cd: number }> {
+  private async node(tx: Tx, cd: number): Promise<{ cd: number }> {
     const { rows } = await tx.execute<{
       level: number;
       zone: number | null;
@@ -630,9 +680,7 @@ export class DatasetsService implements OnModuleInit {
        ORDER BY 1 LIMIT 1`);
     // A file always belongs to a project, and so to the zone above it.
     if (!rows[0] || rows[0].level < 3 || rows[0].zone === null) {
-      throw new BadRequestException(
-        'Choose a zone and a scheme from the list',
-      );
+      throw new BadRequestException('Choose a zone and a scheme from the list');
     }
     return { cd };
   }

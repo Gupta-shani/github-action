@@ -16,7 +16,11 @@ import {
   HierarchyService,
   type NodeEntry,
 } from '../../hierarchy/services/hierarchy.service.js';
-import type { CreatePolicyDto, PolicyListQuery, PolicyVersionDto } from '../dto/policy.dto.js';
+import type {
+  CreatePolicyDto,
+  PolicyListQuery,
+  PolicyVersionDto,
+} from '../dto/policy.dto.js';
 
 export type PolicyVersion = {
   id: number;
@@ -98,7 +102,11 @@ export class PoliciesService {
    * One page of the policies, newest first: one policy, or those whose code, name, description, permission, role or user
    * hold the words.
    */
-  list(actor: Actor, client: ClientInfo, q: PolicyListQuery): Promise<Page<Policy>> {
+  list(
+    actor: Actor,
+    client: ClientInfo,
+    q: PolicyListQuery,
+  ): Promise<Page<Policy>> {
     return this.admin.run(actor, client, 'policy_admin.VIEW', (tx) =>
       paged<Policy>(
         tx,
@@ -125,38 +133,30 @@ export class PoliciesService {
 
   /** What the forms offer. */
   options(actor: Actor, client: ClientInfo): Promise<PolicyOptions> {
-    return this.admin.run(
-      actor,
-      client,
-      'policy_admin.VIEW',
-      async (tx) => {
-        const permissions = await tx.execute<
-          PolicyOptions['permissions'][number]
-        >(sql`
+    return this.admin.run(actor, client, 'policy_admin.VIEW', async (tx) => {
+      const permissions = await tx.execute<
+        PolicyOptions['permissions'][number]
+      >(sql`
         SELECT m.mapping_code AS code,
                COALESCE((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(re.attr_columns) k), '{}') AS attributes
           FROM master.resource_action_mapping m
           JOIN master.resources re ON re.resource_id = m.resource_id AND re.is_active
           JOIN master.actions a ON a.action_id = m.action_id AND a.is_active
          WHERE m.is_active ORDER BY m.mapping_code`);
-        const roles = await tx.execute<PolicyOptions['roles'][number]>(
-          sql`SELECT role_id::int AS id, role_name AS name FROM master.roles WHERE is_active ORDER BY role_name, role_id`,
-        );
-        const users = await tx.execute<PolicyOptions['users'][number]>(sql`
+      const roles = await tx.execute<PolicyOptions['roles'][number]>(
+        sql`SELECT role_id::int AS id, role_name AS name FROM master.roles WHERE is_active ORDER BY role_name, role_id`,
+      );
+      const users = await tx.execute<PolicyOptions['users'][number]>(sql`
         SELECT user_id::int AS id, full_name AS name, username FROM auth.users
          WHERE status IN ('ACTIVE','PENDING') AND ${coversUser(sql`user_id`)} ORDER BY full_name, user_id`);
-        return {
-          attributes: ATTRIBUTES,
-          permissions: permissions.rows,
-          roles: roles.rows,
-          users: users.rows,
-          nodes: await this.hierarchy.inArea(
-            tx,
-            await this.hierarchy.nodes(tx),
-          ),
-        };
-      },
-    );
+      return {
+        attributes: ATTRIBUTES,
+        permissions: permissions.rows,
+        roles: roles.rows,
+        users: users.rows,
+        nodes: await this.hierarchy.inArea(tx, await this.hierarchy.nodes(tx)),
+      };
+    });
   }
 
   create(
@@ -169,49 +169,44 @@ export class PoliciesService {
         'Choose at least a permission, a role, a user or a place. A rule for everyone and everything can lock every user out',
       );
     }
-    return this.admin.run(
-      actor,
-      client,
-      'policy_admin.CREATE',
-      async (tx) => {
-        const { rows: found } = await tx.execute<{
-          permissionId: number | null;
-          roleOk: boolean;
-          userOk: boolean;
-          nodeOk: boolean;
-        }>(sql`
+    return this.admin.run(actor, client, 'policy_admin.CREATE', async (tx) => {
+      const { rows: found } = await tx.execute<{
+        permissionId: number | null;
+        roleOk: boolean;
+        userOk: boolean;
+        nodeOk: boolean;
+      }>(sql`
         SELECT (SELECT resource_action_mapping_id::int FROM master.resource_action_mapping WHERE mapping_code = ${dto.permission ?? null}) AS "permissionId",
                ${dto.roleId === undefined ? sql`TRUE` : sql`EXISTS (SELECT 1 FROM master.roles WHERE role_id = ${dto.roleId})`} AS "roleOk",
                ${dto.userId === undefined ? sql`TRUE` : sql`EXISTS (SELECT 1 FROM auth.users WHERE user_id = ${dto.userId})`} AS "userOk",
                ${dto.nodeCd === undefined ? sql`TRUE` : NODE_EXISTS(dto.nodeCd)} AS "nodeOk"`);
-        const { permissionId, roleOk, userOk, nodeOk } = found[0]!;
-        if (dto.permission && permissionId === null) {
-          throw new NotFoundException('Permission not found');
-        }
-        if (!roleOk) {
-          throw new NotFoundException('Role not found');
-        }
-        if (!userOk) {
-          throw new NotFoundException('User not found');
-        }
-        if (!nodeOk) {
-          throw new NotFoundException('Place not found');
-        }
-        const { rows } = await tx.execute<{ id: number }>(sql`
+      const { permissionId, roleOk, userOk, nodeOk } = found[0]!;
+      if (dto.permission && permissionId === null) {
+        throw new NotFoundException('Permission not found');
+      }
+      if (!roleOk) {
+        throw new NotFoundException('Role not found');
+      }
+      if (!userOk) {
+        throw new NotFoundException('User not found');
+      }
+      if (!nodeOk) {
+        throw new NotFoundException('Place not found');
+      }
+      const { rows } = await tx.execute<{ id: number }>(sql`
         INSERT INTO master.policies (policy_code, name, description, effect, resource_action_mapping_id, role_id, target_user_id, node_cd)
         VALUES (${dto.code}, ${dto.name}, ${dto.description ?? null}, ${dto.effect}::master.effect, ${permissionId}, ${dto.roleId ?? null},
                 ${dto.userId ?? null}, ${dto.nodeCd ?? null})
         ON CONFLICT (policy_code) DO NOTHING RETURNING policy_id::int AS id`);
-        if (!rows[0]) {
-          throw new ConflictException('A policy with this code already exists');
-        }
-        await this.admin.record(tx, actor, client, 'POLICY_CREATED', {
-          policyId: rows[0].id,
-          code: dto.code,
-        });
-        return rows[0];
-      },
-    );
+      if (!rows[0]) {
+        throw new ConflictException('A policy with this code already exists');
+      }
+      await this.admin.record(tx, actor, client, 'POLICY_CREATED', {
+        policyId: rows[0].id,
+        code: dto.code,
+      });
+      return rows[0];
+    });
   }
 
   /**
@@ -228,55 +223,44 @@ export class PoliciesService {
       ...(dto.maskColumns.length > 0 ? { mask_columns: dto.maskColumns } : {}),
       ...(dto.maxRows === undefined ? {} : { max_rows: dto.maxRows }),
     };
-    return this.admin.run(
-      actor,
-      client,
-      'policy_admin.CREATE',
-      async (tx) => {
-        const { rows: policy } = await tx.execute(
-          sql`SELECT 1 FROM master.policies WHERE policy_id = ${policyId} FOR UPDATE`,
-        );
-        if (!policy[0]) {
-          throw new NotFoundException('Policy not found');
-        }
-        try {
-          await tx.execute(sql`
+    return this.admin.run(actor, client, 'policy_admin.CREATE', async (tx) => {
+      const { rows: policy } = await tx.execute(
+        sql`SELECT 1 FROM master.policies WHERE policy_id = ${policyId} FOR UPDATE`,
+      );
+      if (!policy[0]) {
+        throw new NotFoundException('Policy not found');
+      }
+      try {
+        await tx.execute(sql`
           UPDATE master.policy_versions SET status = 'RETIRED', retired_at = now() WHERE policy_id = ${policyId} AND status = 'ACTIVE'`);
-          const { rows } = await tx.execute<{ id: number; no: number }>(sql`
+        const { rows } = await tx.execute<{ id: number; no: number }>(sql`
           INSERT INTO master.policy_versions (policy_id, version_no, condition, obligations, content_hash, authored_by, change_reason, activated_at)
           SELECT ${policyId}::bigint, COALESCE(max(version_no), 0) + 1, ${JSON.stringify(dto.condition)}::jsonb, ${JSON.stringify(obligations)}::jsonb,
                  ''::bytea, ${actor.userId}::bigint, ${dto.reason}::text, now()
             FROM master.policy_versions WHERE policy_id = ${policyId}
           RETURNING version_id::int AS id, version_no AS no`);
-          await tx.execute(
-            sql`UPDATE master.policies SET current_version_id = ${rows[0]!.id} WHERE policy_id = ${policyId}`,
+        await tx.execute(
+          sql`UPDATE master.policies SET current_version_id = ${rows[0]!.id} WHERE policy_id = ${policyId}`,
+        );
+        await this.admin.record(tx, actor, client, 'POLICY_VERSION_ACTIVATED', {
+          policyId,
+          versionId: rows[0]!.id,
+        });
+        return rows[0]!;
+      } catch (error) {
+        if (pgCode(error) === '23514') {
+          throw new BadRequestException(
+            'The rule is not valid. Check every condition',
           );
-          await this.admin.record(
-            tx,
-            actor,
-            client,
-            'POLICY_VERSION_ACTIVATED',
-            {
-              policyId,
-              versionId: rows[0]!.id,
-            },
-          );
-          return rows[0]!;
-        } catch (error) {
-          if (pgCode(error) === '23514') {
-            throw new BadRequestException(
-              'The rule is not valid. Check every condition',
-            );
-          }
-          if (pgCode(error) === 'P0001') {
-            throw new BadRequestException(
-              'The rule uses an attribute this policy cannot read',
-            );
-          }
-          throw error;
         }
-      },
-    );
+        if (pgCode(error) === 'P0001') {
+          throw new BadRequestException(
+            'The rule uses an attribute this policy cannot read',
+          );
+        }
+        throw error;
+      }
+    });
   }
 
   /** Switches the policy off: with no active version it refuses nothing. The version stays as history. */
@@ -286,23 +270,18 @@ export class PoliciesService {
     versionId: number,
     reason: string,
   ): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'policy_admin.UPDATE',
-      async (tx) => {
-        const { rows } = await tx.execute<{ policyId: number }>(sql`
+    return this.admin.run(actor, client, 'policy_admin.UPDATE', async (tx) => {
+      const { rows } = await tx.execute<{ policyId: number }>(sql`
         UPDATE master.policy_versions SET status = 'RETIRED', retired_at = now()
          WHERE version_id = ${versionId} AND status = 'ACTIVE' RETURNING policy_id::int AS "policyId"`);
-        if (!rows[0]) {
-          throw new NotFoundException('Active version not found');
-        }
-        await this.admin.record(tx, actor, client, 'POLICY_SWITCHED_OFF', {
-          policyId: rows[0].policyId,
-          versionId,
-          reason,
-        });
-      },
-    );
+      if (!rows[0]) {
+        throw new NotFoundException('Active version not found');
+      }
+      await this.admin.record(tx, actor, client, 'POLICY_SWITCHED_OFF', {
+        policyId: rows[0].policyId,
+        versionId,
+        reason,
+      });
+    });
   }
 }

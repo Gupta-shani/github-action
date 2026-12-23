@@ -33,7 +33,9 @@ const COMMIT = /^[ \t]*COMMIT[ \t]*;[ \t]*$/gim;
 function body(name: string, text: string): string {
   const begins = text.match(BEGIN)?.length ?? 0;
   if (begins > 1 || begins !== (text.match(COMMIT)?.length ?? 0)) {
-    throw new Error(`${name}: a migration is one transaction, with at most one BEGIN; and one COMMIT;`);
+    throw new Error(
+      `${name}: a migration is one transaction, with at most one BEGIN; and one COMMIT;`,
+    );
   }
   return text.replace(BEGIN, '').replace(COMMIT, '');
 }
@@ -52,25 +54,42 @@ async function createDatabase(): Promise<void> {
   const server = new Client(ownerDb('postgres'));
   await server.connect();
   try {
-    const { rowCount } = await server.query('SELECT 1 FROM pg_database WHERE datname = $1', [database]);
+    const { rowCount } = await server.query(
+      'SELECT 1 FROM pg_database WHERE datname = $1',
+      [database],
+    );
     if (rowCount) {
-      throw new Error(`The database "${database}" exists already. Run without --create to bring it up to date`);
+      throw new Error(
+        `The database "${database}" exists already. Run without --create to bring it up to date`,
+      );
     }
     for (const [role, passwordKey] of Object.entries(SERVICE_ROLES)) {
-      const exists = await server.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
+      const exists = await server.query(
+        'SELECT 1 FROM pg_roles WHERE rolname = $1',
+        [role],
+      );
       if (!exists.rowCount) await server.query(`CREATE ROLE ${role} NOLOGIN`);
       if (passwordKey) {
         const password = setting(passwordKey, `the login password of ${role}`);
-        if (passwordKey === 'DB_TILES_PASSWORD' && !/^[A-Za-z0-9]+$/.test(password)) {
-          throw new Error('DB_TILES_PASSWORD must be letters and digits only: the tile server puts it in a URL');
+        if (
+          passwordKey === 'DB_TILES_PASSWORD' &&
+          !/^[A-Za-z0-9]+$/.test(password)
+        ) {
+          throw new Error(
+            'DB_TILES_PASSWORD must be letters and digits only: the tile server puts it in a URL',
+          );
         }
-        await server.query(`ALTER ROLE ${role} LOGIN PASSWORD ${server.escapeLiteral(password)}`);
+        await server.query(
+          `ALTER ROLE ${role} LOGIN PASSWORD ${server.escapeLiteral(password)}`,
+        );
       }
     }
     const name = server.escapeIdentifier(database);
     await server.query(`CREATE DATABASE ${name}`);
     await server.query(`REVOKE CONNECT ON DATABASE ${name} FROM PUBLIC`);
-    await server.query(`GRANT CONNECT ON DATABASE ${name} TO ${Object.keys(SERVICE_ROLES).join(', ')}`);
+    await server.query(
+      `GRANT CONNECT ON DATABASE ${name} TO ${Object.keys(SERVICE_ROLES).join(', ')}`,
+    );
     console.log(`created  database ${database}`);
   } finally {
     await server.end();
@@ -81,9 +100,13 @@ if (flag('--create')) {
   await createDatabase();
 }
 const baseline = flag('--baseline');
-const through = flag('--through') ? Number(process.argv[process.argv.indexOf('--through') + 1]) : Infinity;
+const through = flag('--through')
+  ? Number(process.argv[process.argv.indexOf('--through') + 1])
+  : Infinity;
 if (Number.isNaN(through)) {
-  throw new Error('--through needs the number of the last file to record, for example --through 42');
+  throw new Error(
+    '--through needs the number of the last file to record, for example --through 42',
+  );
 }
 const client = new Client(owner);
 await client.connect();
@@ -91,15 +114,24 @@ try {
   await client.query(`SELECT pg_advisory_lock(${RUN_LOCK})`);
   await client.query(`CREATE TABLE IF NOT EXISTS public.schema_migrations (
                         name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
-  await client.query('ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT');
-  const { rows } = await client.query<{ name: string; checksum: string | null }>('SELECT name, checksum FROM public.schema_migrations');
+  await client.query(
+    'ALTER TABLE public.schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT',
+  );
+  const { rows } = await client.query<{
+    name: string;
+    checksum: string | null;
+  }>('SELECT name, checksum FROM public.schema_migrations');
   const applied = new Map(rows.map((row) => [row.name, row.checksum]));
   const number = (name: string): number => Number.parseInt(name, 10);
   const files = readdirSync(directory)
     .filter((name) => name.endsWith('.sql'))
     .sort((a, b) => number(a) - number(b) || a.localeCompare(b));
 
-  if (!baseline && rows.length > 0 && !files.some((name) => applied.has(name))) {
+  if (
+    !baseline &&
+    rows.length > 0 &&
+    !files.some((name) => applied.has(name))
+  ) {
     throw new Error(
       'This database was built with the earlier migration files (one file per change). Their changes are the files up to 42 of today: record them once with  npm run db:migrate -- --baseline --through 42',
     );
@@ -112,9 +144,14 @@ try {
       const stored = applied.get(name);
       if (stored === null) {
         // Applied before checksums were kept: the file as it is now is taken as the one applied.
-        await client.query('UPDATE public.schema_migrations SET checksum = $2 WHERE name = $1', [name, checksum]);
+        await client.query(
+          'UPDATE public.schema_migrations SET checksum = $2 WHERE name = $1',
+          [name, checksum],
+        );
       } else if (stored !== checksum) {
-        console.warn(`changed  ${name} differs from the file that was applied; the database keeps what was applied`);
+        console.warn(
+          `changed  ${name} differs from the file that was applied; the database keeps what was applied`,
+        );
       }
       continue;
     }
@@ -124,11 +161,17 @@ try {
       // A file waits at most 10 s for a table in use, rather than queueing every request behind it.
       await client.query(`SET LOCAL lock_timeout = '10s'`);
       if (!record) await client.query(body(name, text));
-      await client.query('INSERT INTO public.schema_migrations (name, checksum) VALUES ($1, $2)', [name, checksum]);
+      await client.query(
+        'INSERT INTO public.schema_migrations (name, checksum) VALUES ($1, $2)',
+        [name, checksum],
+      );
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
-      throw new Error(`${name} failed, nothing of it was kept: ${(error as Error).message}`, { cause: error });
+      throw new Error(
+        `${name} failed, nothing of it was kept: ${(error as Error).message}`,
+        { cause: error },
+      );
     }
     done += 1;
     console.log(`${record ? 'recorded' : 'applied'}  ${name}`);

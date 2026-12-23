@@ -24,7 +24,11 @@ export class RolesController {
   constructor(private readonly roles: RolesService) {}
 
   @Get()
-  list(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query() query: ListQuery) {
+  list(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query() query: ListQuery,
+  ) {
     return this.roles.list(user, client, query);
   }
 

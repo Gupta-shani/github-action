@@ -28,7 +28,11 @@ export class VillagesController {
   constructor(private readonly villages: VillagesService) {}
 
   @Get()
-  list(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query() query: ListQuery) {
+  list(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query() query: ListQuery,
+  ) {
     return this.villages.list(user, client, query);
   }
 

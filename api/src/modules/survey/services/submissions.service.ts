@@ -10,14 +10,47 @@ import { type SQL, sql } from 'drizzle-orm';
 import type { Actor } from '../../auth/services/admin-transaction.service.js';
 import type { Tx } from '../../auth/services/auth-audit.service.js';
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
-import { GisAccess, type SurveyPermission } from '../../gis/services/gis-access.service.js';
-import { featureTable } from '../../gis/services/layers.service.js';
-import { type MapChangeDto, type PartDto, type PlotShapeDto, ReviewDto, SubmissionQueryDto, SubmitSurveyDto } from '../dto/survey.dto.js';
-import { type Change, changed, checkValues, fieldsOfFile, type FormField, propertyOf } from '../form-rules.js';
 import {
-  fileAttributes, fileView, hiddenColumns, hidesPlotNo, layerIdList, layerMasks, answersFor, partFields, surveyFields, surveyMasks, withoutPlotNumbers,
+  GisAccess,
+  type SurveyPermission,
+} from '../../gis/services/gis-access.service.js';
+import { featureTable } from '../../gis/services/layers.service.js';
+import {
+  type MapChangeDto,
+  type PartDto,
+  type PlotShapeDto,
+  ReviewDto,
+  SubmissionQueryDto,
+  SubmitSurveyDto,
+} from '../dto/survey.dto.js';
+import {
+  type Change,
+  changed,
+  checkValues,
+  fieldsOfFile,
+  type FormField,
+  propertyOf,
+} from '../form-rules.js';
+import {
+  fileAttributes,
+  fileView,
+  hiddenColumns,
+  hidesPlotNo,
+  layerIdList,
+  layerMasks,
+  answersFor,
+  partFields,
+  surveyFields,
+  surveyMasks,
+  withoutPlotNumbers,
 } from '../visible-layers.js';
-import { SHORT_SEARCH, foundIds, idIn, likeOf, plotNoMatch } from '../search.js';
+import {
+  SHORT_SEARCH,
+  foundIds,
+  idIn,
+  likeOf,
+  plotNoMatch,
+} from '../search.js';
 
 /**
  * Surveys found first for a search of the values when fewer than this hold the words. Telling costs a read of each survey's
@@ -26,8 +59,28 @@ import { SHORT_SEARCH, foundIds, idIn, likeOf, plotNoMatch } from '../search.js'
 const SPARSE_VALUES = 5000;
 import { lineageWithoutNumbers, plotLineage } from '../plot-lineage.js';
 import {
-  changedPlotNo, COUNT_CAP, DRAWN_PLOT_BASE, FILE_PLACES, formTypeOf, type LayerPlace, layerPlace, lockScheme, mayRead, PLOT_NO, PLOT_NO_KEYS, placeRights, SURVEY_WHERE, VILLAGE_SCHEMES, type VillageScheme,
-  plotNoKey, plotNoOf, requireWebSession, seesRow, surveyedIn, surveyPlace, usedPlotNumbers,
+  changedPlotNo,
+  COUNT_CAP,
+  DRAWN_PLOT_BASE,
+  FILE_PLACES,
+  formTypeOf,
+  type LayerPlace,
+  layerPlace,
+  lockScheme,
+  mayRead,
+  PLOT_NO,
+  PLOT_NO_KEYS,
+  placeRights,
+  SURVEY_WHERE,
+  VILLAGE_SCHEMES,
+  type VillageScheme,
+  plotNoKey,
+  plotNoOf,
+  requireWebSession,
+  seesRow,
+  surveyedIn,
+  surveyPlace,
+  usedPlotNumbers,
 } from '../survey-place.js';
 import { clockIsOff, geoJson, parseShape } from '../submit-checks.js';
 import { checkNewPlot, newPlotProblem } from '../new-plot-rules.js';
@@ -41,8 +94,12 @@ const COVER_TOLERANCE = { sqM: 1, share: 0.005 };
 const TOUCH_M = 0.5;
 
 /** The refusal of a join whose plots at these places (1-based, in the order picked) do not touch the first plot picked. */
-export function notTouching(plots: { id: number | string; plotNo: string | null }[], apart: number[]): string {
-  const name = (plot: { id: number | string; plotNo: string | null }) => plot.plotNo ?? String(plot.id);
+export function notTouching(
+  plots: { id: number | string; plotNo: string | null }[],
+  apart: number[],
+): string {
+  const name = (plot: { id: number | string; plotNo: string | null }) =>
+    plot.plotNo ?? String(plot.id);
   const names = apart.map((ord) => name(plots[ord - 1]!)).join(', ');
   return `The plots to merge must touch each other: plot ${names} does not touch plot ${name(plots[0]!)}. Click it again to take it out`;
 }
@@ -50,7 +107,13 @@ export function notTouching(plots: { id: number | string; plotNo: string | null 
 type Kind = SubmitSurveyDto['kind'];
 /** Parts of a divide are named A, B, C… on the map and in messages. */
 const PART_LETTERS = 'ABCDEFGHIJ';
-type Flag = 'MOCK_LOCATION' | 'POOR_ACCURACY' | 'CLOCK_SKEW' | 'TOO_FAST' | 'PHOTO_LOCATION_MISMATCH' | 'STALE_BASE';
+type Flag =
+  | 'MOCK_LOCATION'
+  | 'POOR_ACCURACY'
+  | 'CLOCK_SKEW'
+  | 'TOO_FAST'
+  | 'PHOTO_LOCATION_MISMATCH'
+  | 'STALE_BASE';
 
 /** What approving needs to know about a submission. */
 export interface Approvable {
@@ -65,26 +128,40 @@ export interface Approvable {
   parts: unknown[] | null;
 }
 
-const point = (p: { lat: number; lon: number }) => sql`ST_SetSRID(ST_MakePoint(${p.lon}, ${p.lat}), 4326)`;
+const point = (p: { lat: number; lon: number }) =>
+  sql`ST_SetSRID(ST_MakePoint(${p.lon}, ${p.lat}), 4326)`;
 
 /** The id of a plot a survey made, for a query with the submission id expression `submission` in scope. */
-export const madeId = (submission: string, n: string | number = 0) => sql.raw(`${DRAWN_PLOT_BASE} + ${submission} * 100 + ${n}`);
+export const madeId = (submission: string, n: string | number = 0) =>
+  sql.raw(`${DRAWN_PLOT_BASE} + ${submission} * 100 + ${n}`);
 
 /** The plots a submission is about: the plot itself, or every plot of a join. */
-const plotsOf = (s: { kind: Kind; featureId: number | null; joined?: { featureId: number }[] | null }): number[] =>
-  s.kind === 'MERGE' && s.joined ? s.joined.map((p) => p.featureId) : s.featureId === null ? [] : [s.featureId];
+const plotsOf = (s: {
+  kind: Kind;
+  featureId: number | null;
+  joined?: { featureId: number }[] | null;
+}): number[] =>
+  s.kind === 'MERGE' && s.joined
+    ? s.joined.map((p) => p.featureId)
+    : s.featureId === null
+      ? []
+      : [s.featureId];
 const bigints = (ids: number[]) => sql`${`{${ids.join(',')}}`}::bigint[]`;
 
 /**
  * A plot's status follows its surveys: waiting while any survey of it waits, approved once any was, else how the last one
  * ended. So a rejected survey never hides the approved values the plot already has.
  */
-const plotStatus = (ended: string) => sql`CASE WHEN EXISTS (SELECT 1 FROM survey.submissions x WHERE x.layer_id = fs.layer_id AND x.feature_id = fs.feature_id
+const plotStatus = (
+  ended: string,
+) => sql`CASE WHEN EXISTS (SELECT 1 FROM survey.submissions x WHERE x.layer_id = fs.layer_id AND x.feature_id = fs.feature_id
                                                             AND x.status = 'SUBMITTED') THEN 'SUBMITTED'
                                             WHEN fs.last_approved_id IS NOT NULL THEN 'APPROVED' ELSE ${ended} END`;
 
 /** May the caller decide this survey: waiting, not their own, the review permission at its place (access a), and listed for its scheme. */
-const MAY_REVIEW = (userId: number) => sql`s.status = 'SUBMITTED' AND s.user_id <> ${userId} AND a.can_approve
+const MAY_REVIEW = (
+  userId: number,
+) => sql`s.status = 'SUBMITTED' AND s.user_id <> ${userId} AND a.can_approve
   AND EXISTS (SELECT 1 FROM survey.scheme_reviewers sr WHERE sr.scheme_cd = s.scheme_cd AND sr.user_id = ${userId})`;
 
 /**
@@ -111,20 +188,29 @@ const visitsOf = (layerId: number, featureId: number) => sql`
  * (no location) does not, and a
  * sub-plot is surveyed only by a survey of its own.
  */
-export async function applyApproval(tx: Pick<Tx, 'execute'>, s: Approvable): Promise<void> {
+export async function applyApproval(
+  tx: Pick<Tx, 'execute'>,
+  s: Approvable,
+): Promise<void> {
   const values: Record<string, unknown> = {};
   for (const change of Object.values(s.changes)) {
-    if (s.kind === 'NEW_PLOT' ? change.new !== null : (change.changed ?? changed(change))) values[change.property] = change.new;
+    if (
+      s.kind === 'NEW_PLOT'
+        ? change.new !== null
+        : (change.changed ?? changed(change))
+    )
+      values[change.property] = change.new;
   }
   const key = await plotNoKey(tx, s.layerId);
   const sid = sql.raw(String(s.id));
   if (s.kind === 'NEW_PLOT' || s.kind === 'MERGE') {
     // A joined plot starts from the first plot's values as they stand.
-    const base = s.kind === 'MERGE'
-      ? sql`COALESCE((SELECT COALESCE(fs.current_values, f.properties) FROM (SELECT 1) one
+    const base =
+      s.kind === 'MERGE'
+        ? sql`COALESCE((SELECT COALESCE(fs.current_values, f.properties) FROM (SELECT 1) one
                        LEFT JOIN survey.feature_state fs ON fs.layer_id = ${s.layerId} AND fs.feature_id = ${s.featureId}
                        LEFT JOIN ${featureTable(s.layerId)} f ON f.feature_id = ${s.featureId}), '{}'::jsonb)`
-      : sql`'{}'::jsonb`;
+        : sql`'{}'::jsonb`;
     await tx.execute(sql`
       INSERT INTO survey.feature_state (layer_id, feature_id, scheme_cd, status, current_values, current_geometry, version,
                                         last_submission_id, last_approved_id, origin_submission_id, last_surveyed_id)
@@ -148,7 +234,9 @@ export async function applyApproval(tx: Pick<Tx, 'execute'>, s: Approvable): Pro
                > GREATEST(${COVER_TOLERANCE.sqM}, ST_Area(c.current_geometry::geography) * ${COVER_TOLERANCE.share})
          LIMIT 1`);
       if (rows.length) {
-        throw new ConflictException('The new boundary covers a sub-plot cut from this plot. It must be drawn again on the plot as it is now');
+        throw new ConflictException(
+          'The new boundary covers a sub-plot cut from this plot. It must be drawn again on the plot as it is now',
+        );
       }
     }
     // EDIT and SPLIT: the plot itself. The imported values are read only when it has no approved values yet.
@@ -180,7 +268,14 @@ export async function applyApproval(tx: Pick<Tx, 'execute'>, s: Approvable): Pro
     }
   }
   // The file's plot count follows: a new plot adds one, a divide its sub-plots, a join one for all it replaced.
-  const added = s.kind === 'NEW_PLOT' ? 1 : s.kind === 'SPLIT' ? (s.parts?.length ?? 0) : s.kind === 'MERGE' ? 1 - (s.joined?.length ?? 0) : 0;
+  const added =
+    s.kind === 'NEW_PLOT'
+      ? 1
+      : s.kind === 'SPLIT'
+        ? (s.parts?.length ?? 0)
+        : s.kind === 'MERGE'
+          ? 1 - (s.joined?.length ?? 0)
+          : 0;
   if (added !== 0) {
     await tx.execute(sql`
       WITH layer AS (UPDATE gis.layers SET feature_count = feature_count + ${added} WHERE layer_id = ${s.layerId} RETURNING dataset_id)
@@ -200,7 +295,8 @@ export async function applyApproval(tx: Pick<Tx, 'execute'>, s: Approvable): Pro
 }
 
 /** Names joined for one line, each once ("A, B"); null for none. */
-const joinNames = (names: (string | null)[]): string | null => [...new Set(names.filter((name) => name))].join(', ') || null;
+const joinNames = (names: (string | null)[]): string | null =>
+  [...new Set(names.filter((name) => name))].join(', ') || null;
 
 /**
  * Where a plot is, by its file: a scheme's file names its zone and scheme; a village's own file names its village and the
@@ -208,15 +304,30 @@ const joinNames = (names: (string | null)[]): string | null => [...new Set(names
  */
 async function plotPlace(tx: Pick<Tx, 'execute'>, place: LayerPlace) {
   if (place.schemeCd > 0) {
-    return { surveyType: 'SCHEME' as const, zoneName: place.zoneName, schemeName: place.schemeName, villageName: null };
+    return {
+      surveyType: 'SCHEME' as const,
+      zoneName: place.zoneName,
+      schemeName: place.schemeName,
+      villageName: null,
+    };
   }
-  const { rows } = await tx.execute<{ schemes: VillageScheme[] }>(sql`SELECT ${VILLAGE_SCHEMES(String(-place.schemeCd))} AS schemes`);
+  const { rows } = await tx.execute<{ schemes: VillageScheme[] }>(
+    sql`SELECT ${VILLAGE_SCHEMES(String(-place.schemeCd))} AS schemes`,
+  );
   const schemes = rows[0]!.schemes;
   const one = schemes.length === 1 ? schemes[0]! : null;
   return {
     surveyType: 'VILLAGE' as const,
     zoneName: one?.zoneName ?? null,
-    schemeName: one ? one.name : joinNames(schemes.map((scheme) => (scheme.zoneName ? `${scheme.name} (${scheme.zoneName})` : scheme.name))),
+    schemeName: one
+      ? one.name
+      : joinNames(
+          schemes.map((scheme) =>
+            scheme.zoneName
+              ? `${scheme.name} (${scheme.zoneName})`
+              : scheme.name,
+          ),
+        ),
     villageName: place.schemeName,
   };
 }
@@ -227,10 +338,22 @@ export class SubmissionsService {
   constructor(private readonly access: GisAccess) {}
 
   /** Allowed at the file's place, or a 403 naming the rule that refused it. */
-  private async require(tx: Tx, client: ClientInfo, permission: SurveyPermission, place: LayerPlace): Promise<void> {
-    const decision = await this.access.decideAt(tx, client, permission, place.nodeCd);
+  private async require(
+    tx: Tx,
+    client: ClientInfo,
+    permission: SurveyPermission,
+    place: LayerPlace,
+  ): Promise<void> {
+    const decision = await this.access.decideAt(
+      tx,
+      client,
+      permission,
+      place.nodeCd,
+    );
     if (!decision.allowed) {
-      throw new ForbiddenException(await this.access.refusalMessage(tx, decision));
+      throw new ForbiddenException(
+        await this.access.refusalMessage(tx, decision),
+      );
     }
   }
 
@@ -238,26 +361,52 @@ export class SubmissionsService {
    * Plot numbers typed for the parts of a divide: all or none, each once, and free in the file (the plot being divided may
    * pass its number on).
    */
-  private async checkPartNumbers(tx: Tx, layerId: number, featureId: number, ownNo: string | null, parts: PartDto[]): Promise<void> {
+  private async checkPartNumbers(
+    tx: Tx,
+    layerId: number,
+    featureId: number,
+    ownNo: string | null,
+    parts: PartDto[],
+  ): Promise<void> {
     const numbers = parts.map((part) => part.plotNo);
     if (numbers.every((no) => no === undefined)) return;
-    if (numbers.some((no) => no === undefined)) throw new BadRequestException('Give every part its plot number');
+    if (numbers.some((no) => no === undefined))
+      throw new BadRequestException('Give every part its plot number');
     const lower = numbers.map((no) => no!.toLowerCase());
-    const twice = numbers.find((no, index) => lower.indexOf(no!.toLowerCase()) !== index);
-    if (twice !== undefined) throw new BadRequestException(`Two parts have the plot number ${twice}`);
-    await this.checkNumbersFree(tx, layerId, [featureId], numbers as string[], [ownNo]);
+    const twice = numbers.find(
+      (no, index) => lower.indexOf(no!.toLowerCase()) !== index,
+    );
+    if (twice !== undefined)
+      throw new BadRequestException(`Two parts have the plot number ${twice}`);
+    await this.checkNumbersFree(tx, layerId, [featureId], numbers as string[], [
+      ownNo,
+    ]);
   }
 
   /**
    * Numbers for the sub-plots of a divide whose numbers were not typed: on from the plot's earlier sub-plots (45.1, 45.2…),
    * skipping any number already used in the file.
    */
-  private async nextSubNumbers(tx: Tx, layerId: number, featureId: number, number: string, children: number, count: number): Promise<string[]> {
+  private async nextSubNumbers(
+    tx: Tx,
+    layerId: number,
+    featureId: number,
+    number: string,
+    children: number,
+    count: number,
+  ): Promise<string[]> {
     const numbers: string[] = [];
     let next = children;
     while (numbers.length < count) {
-      const tried = Array.from({ length: count - numbers.length }, () => `${number}.${++next}`);
-      const used = new Set((await usedPlotNumbers(tx, layerId, [featureId], tried)).map((no) => no.toLowerCase()));
+      const tried = Array.from(
+        { length: count - numbers.length },
+        () => `${number}.${++next}`,
+      );
+      const used = new Set(
+        (await usedPlotNumbers(tx, layerId, [featureId], tried)).map((no) =>
+          no.toLowerCase(),
+        ),
+      );
       numbers.push(...tried.filter((no) => !used.has(no.toLowerCase())));
     }
     return numbers;
@@ -268,44 +417,95 @@ export class SubmissionsService {
    * own numbers (`own`) on, even where an imported file already has that number twice. Saves of a scheme run one at a time
    * (lockScheme), so two changes cannot take the same number together.
    */
-  private async checkNumbersFree(tx: Tx, layerId: number, except: number[], numbers: string[], own: (string | null)[]): Promise<void> {
-    const passed = new Set(own.filter((no) => no !== null).map((no) => no!.toLowerCase()));
-    const used = await usedPlotNumbers(tx, layerId, except, numbers.filter((no) => !passed.has(no.toLowerCase())));
-    if (used[0] !== undefined) throw new ConflictException(`Plot number ${used[0]} is already used in this file`);
+  private async checkNumbersFree(
+    tx: Tx,
+    layerId: number,
+    except: number[],
+    numbers: string[],
+    own: (string | null)[],
+  ): Promise<void> {
+    const passed = new Set(
+      own.filter((no) => no !== null).map((no) => no!.toLowerCase()),
+    );
+    const used = await usedPlotNumbers(
+      tx,
+      layerId,
+      except,
+      numbers.filter((no) => !passed.has(no.toLowerCase())),
+    );
+    if (used[0] !== undefined)
+      throw new ConflictException(
+        `Plot number ${used[0]} is already used in this file`,
+      );
   }
-
 
   /** Checks a submission before anything is read: what each kind of survey must carry, and must not. */
   private checkKind(dto: PlotShapeDto): void {
     const kind = dto.kind;
     if ((kind === 'NEW_PLOT') === (dto.featureId !== undefined)) {
-      throw new BadRequestException(kind === 'NEW_PLOT' ? 'A new plot has no featureId' : 'Name the plot (featureId)');
+      throw new BadRequestException(
+        kind === 'NEW_PLOT'
+          ? 'A new plot has no featureId'
+          : 'Name the plot (featureId)',
+      );
     }
-    if (dto.layerId === undefined && !(kind === 'NEW_PLOT' && dto.schemeCd !== undefined)) {
-      throw new BadRequestException("Name the plot's file (layerId), or for a new plot outside every file its scheme (schemeCd)");
+    if (
+      dto.layerId === undefined &&
+      !(kind === 'NEW_PLOT' && dto.schemeCd !== undefined)
+    ) {
+      throw new BadRequestException(
+        "Name the plot's file (layerId), or for a new plot outside every file its scheme (schemeCd)",
+      );
     }
-    if (kind === 'NEW_PLOT' && !dto.geometry) throw new BadRequestException('Draw the new plot (geometry)');
-    if ((kind === 'NEW_PLOT' || kind === 'MERGE') !== (dto.plotNo !== undefined)) {
-      throw new BadRequestException(kind === 'NEW_PLOT' || kind === 'MERGE' ? 'Give the plot number (plotNo)' : 'Only a new or merged plot is given a number');
+    if (kind === 'NEW_PLOT' && !dto.geometry)
+      throw new BadRequestException('Draw the new plot (geometry)');
+    if (
+      (kind === 'NEW_PLOT' || kind === 'MERGE') !==
+      (dto.plotNo !== undefined)
+    ) {
+      throw new BadRequestException(
+        kind === 'NEW_PLOT' || kind === 'MERGE'
+          ? 'Give the plot number (plotNo)'
+          : 'Only a new or merged plot is given a number',
+      );
     }
-    if ((kind === 'SPLIT') !== (dto.parts !== undefined && dto.keepPart !== undefined)) {
-      throw new BadRequestException(kind === 'SPLIT' ? 'Send the parts (parts) and the one keeping the number (keepPart)' : 'Only a split has parts');
+    if (
+      (kind === 'SPLIT') !==
+      (dto.parts !== undefined && dto.keepPart !== undefined)
+    ) {
+      throw new BadRequestException(
+        kind === 'SPLIT'
+          ? 'Send the parts (parts) and the one keeping the number (keepPart)'
+          : 'Only a split has parts',
+      );
     }
-    if (kind === 'SPLIT' && dto.keepPart! >= dto.parts!.length) throw new BadRequestException('keepPart names no part');
+    if (kind === 'SPLIT' && dto.keepPart! >= dto.parts!.length)
+      throw new BadRequestException('keepPart names no part');
     if ((kind === 'MERGE') !== (dto.joinWith !== undefined)) {
-      throw new BadRequestException(kind === 'MERGE' ? 'Name the plots to merge (joinWith)' : 'Only a merge names other plots');
+      throw new BadRequestException(
+        kind === 'MERGE'
+          ? 'Name the plots to merge (joinWith)'
+          : 'Only a merge names other plots',
+      );
     }
-    if (kind === 'MERGE' && new Set([dto.featureId, ...dto.joinWith!]).size !== dto.joinWith!.length + 1) {
+    if (
+      kind === 'MERGE' &&
+      new Set([dto.featureId, ...dto.joinWith!]).size !==
+        dto.joinWith!.length + 1
+    ) {
       throw new BadRequestException('A plot is named twice in the merge');
     }
     if ((kind === 'SPLIT' || kind === 'MERGE') && dto.geometry) {
-      throw new BadRequestException('A split or merged plot takes its shape from its parts');
+      throw new BadRequestException(
+        'A split or merged plot takes its shape from its parts',
+      );
     }
   }
 
   /** A survey from the app. */
   submit(actor: Actor, client: ClientInfo, dto: SubmitSurveyDto) {
-    if (new Set(dto.photoUuids).size !== dto.photoUuids.length) throw new BadRequestException('A photo is listed twice');
+    if (new Set(dto.photoUuids).size !== dto.photoUuids.length)
+      throw new BadRequestException('A photo is listed twice');
     return this.save(actor, client, dto, dto);
   }
 
@@ -316,44 +516,98 @@ export class SubmissionsService {
    * new-plot rules (NEW_PLOT_RULES).
    */
   changeOnMap(actor: Actor, client: ClientInfo, dto: MapChangeDto) {
-    if (dto.kind === 'EDIT') throw new BadRequestException('The boundary of a plot cannot be changed on the web map');
+    if (dto.kind === 'EDIT')
+      throw new BadRequestException(
+        'The boundary of a plot cannot be changed on the web map',
+      );
     // Saved without review, so every plot of a join must be as it was shown (a stale one refuses the join).
-    if (dto.kind === 'MERGE' && !dto.joinVersions) throw new BadRequestException('Name the version of every plot merged (joinVersions)');
+    if (dto.kind === 'MERGE' && !dto.joinVersions)
+      throw new BadRequestException(
+        'Name the version of every plot merged (joinVersions)',
+      );
     return this.save(actor, client, dto, null);
   }
 
   /** `survey` is the app's whole survey; null for a change made on the web map. */
-  private async save(actor: Actor, client: ClientInfo, dto: PlotShapeDto, survey: SubmitSurveyDto | null) {
+  private async save(
+    actor: Actor,
+    client: ClientInfo,
+    dto: PlotShapeDto,
+    survey: SubmitSurveyDto | null,
+  ) {
     this.checkKind(dto);
     const kind = dto.kind;
     // What a resend must repeat: the survey itself, not how it travelled (network, sent offline).
-    const { networkType: _network, sentOffline: _offline, ...sent } = dto as Partial<SubmitSurveyDto>;
-    const sha = (body: object) => createHash('sha256').update(JSON.stringify(body)).digest('hex');
+    const {
+      networkType: _network,
+      sentOffline: _offline,
+      ...sent
+    } = dto as Partial<SubmitSurveyDto>;
+    const sha = (body: object) =>
+      createHash('sha256').update(JSON.stringify(body)).digest('hex');
     const payloadSha = sha(sent);
     return this.access.tx(actor, client, async (tx) => {
       // A resend that arrives while the first is still being saved waits for it, then answers with its result.
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('survey-client-uuid'), hashtext(${dto.clientUuid}))`);
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext('survey-client-uuid'), hashtext(${dto.clientUuid}))`,
+      );
       // A resend of a submission already received answers with the first result.
-      const { rows: seen } = await tx.execute<{ id: number; userId: number; status: string; flags: string[]; sha: string | null }>(sql`
+      const { rows: seen } = await tx.execute<{
+        id: number;
+        userId: number;
+        status: string;
+        flags: string[];
+        sha: string | null;
+      }>(sql`
         SELECT submission_id::int AS id, user_id::int AS "userId", status, flags, payload_sha256 AS sha
           FROM survey.submissions WHERE client_uuid = ${dto.clientUuid}::uuid`);
       if (seen[0]) {
-        if (seen[0].userId !== actor.userId) throw new BadRequestException('This survey id cannot be used. Make a new one');
+        if (seen[0].userId !== actor.userId)
+          throw new BadRequestException(
+            'This survey id cannot be used. Make a new one',
+          );
         // A survey stored before the hash left out how it travelled was hashed whole: that hash still marks a resend.
-        if (seen[0].sha !== null && seen[0].sha !== payloadSha && seen[0].sha !== sha(dto)) throw new ConflictException('This survey id was already used for a different survey. Make a new one');
-        return { id: seen[0].id, status: seen[0].status, flags: seen[0].flags, duplicate: true };
+        if (
+          seen[0].sha !== null &&
+          seen[0].sha !== payloadSha &&
+          seen[0].sha !== sha(dto)
+        )
+          throw new ConflictException(
+            'This survey id was already used for a different survey. Make a new one',
+          );
+        return {
+          id: seen[0].id,
+          status: seen[0].status,
+          flags: seen[0].flags,
+          duplicate: true,
+        };
       }
       if (!survey) await requireWebSession(tx);
-      const place = await surveyPlace(tx, this.access, client, actor, dto, survey ? 'survey.CREATE' : 'survey_plot.UPDATE');
+      const place = await surveyPlace(
+        tx,
+        this.access,
+        client,
+        actor,
+        dto,
+        survey ? 'survey.CREATE' : 'survey_plot.UPDATE',
+      );
       const layerId = place.layerId;
       // The columns hidden from the person in this file. On the web map the file must also be one they may see there, and a
       // plot number hidden from them cannot be typed.
       const hidden = survey
-        ? ((await hiddenColumns(tx, this.access, client, [layerId])).get(layerId) ?? [])
+        ? ((await hiddenColumns(tx, this.access, client, [layerId])).get(
+            layerId,
+          ) ?? [])
         : await fileView(tx, this.access, client, layerId);
-      if (!survey && hidesPlotNo(hidden)
-          && (dto.plotNo !== undefined || dto.parts?.some((part) => part.plotNo !== undefined))) {
-        throw new ForbiddenException('Plot numbers are hidden from you in this file');
+      if (
+        !survey &&
+        hidesPlotNo(hidden) &&
+        (dto.plotNo !== undefined ||
+          dto.parts?.some((part) => part.plotNo !== undefined))
+      ) {
+        throw new ForbiddenException(
+          'Plot numbers are hidden from you in this file',
+        );
       }
       await lockScheme(tx, place.schemeCd);
       const where = await surveyedIn(tx, place, dto.parentSchemeCd);
@@ -361,7 +615,12 @@ export class SubmissionsService {
       // The answers of the form version the app filled (an older published one still counts); the distance and GPS accuracy
       // limits are always the current published form's. A village's own file is surveyed with the village form.
       const formType = formTypeOf(place.schemeCd);
-      const { rows: forms } = await tx.execute<{ id: number; fields: FormField[]; maxDistanceM: number; maxAccuracyM: number }>(sql`
+      const { rows: forms } = await tx.execute<{
+        id: number;
+        fields: FormField[];
+        maxDistanceM: number;
+        maxAccuracyM: number;
+      }>(sql`
         SELECT f.form_id::int AS id, f.fields, cur.max_distance_m::int AS "maxDistanceM", cur.max_accuracy_m AS "maxAccuracyM"
           FROM survey.forms f
          CROSS JOIN (SELECT max_distance_m, max_accuracy_m FROM survey.forms WHERE survey_type = ${formType} AND status = 'PUBLISHED') cur
@@ -378,8 +637,19 @@ export class SubmissionsService {
       }
 
       // The plots this survey is about, as they stand now (approved values and shape over the imported ones).
-      const ids = kind === 'MERGE' ? [dto.featureId!, ...dto.joinWith!] : dto.featureId === undefined ? [] : [dto.featureId];
-      const { rows: plots } = await tx.execute<{ id: number; values: Record<string, unknown>; version: number; plotNo: string | null; polygon: boolean }>(sql`
+      const ids =
+        kind === 'MERGE'
+          ? [dto.featureId!, ...dto.joinWith!]
+          : dto.featureId === undefined
+            ? []
+            : [dto.featureId];
+      const { rows: plots } = await tx.execute<{
+        id: number;
+        values: Record<string, unknown>;
+        version: number;
+        plotNo: string | null;
+        polygon: boolean;
+      }>(sql`
         SELECT id::float8 AS id, COALESCE(s.current_values, f.properties, '{}'::jsonb) AS values, COALESCE(s.version, 0) AS version,
                ${plotNoOf('COALESCE(s.current_values, f.properties)')} AS "plotNo",
                ST_Dimension(COALESCE(s.current_geometry, f.geom)) = 2 AS polygon
@@ -388,14 +658,28 @@ export class SubmissionsService {
           LEFT JOIN survey.feature_state s ON s.layer_id = ${layerId} AND s.feature_id = i.id
          WHERE (f.feature_id IS NOT NULL OR s.current_geometry IS NOT NULL) AND s.gone_submission_id IS NULL
          ORDER BY i.ord`);
-      if (plots.length !== ids.length) throw new NotFoundException(ids.length > 1 ? 'A plot of the merge was not found' : 'Plot not found');
+      if (plots.length !== ids.length)
+        throw new NotFoundException(
+          ids.length > 1
+            ? 'A plot of the merge was not found'
+            : 'Plot not found',
+        );
       const current = plots[0]?.values ?? {};
       const version = plots[0]?.version ?? 0;
       // The web map names the version of every plot of a join it showed: a join of a plot changed since is refused below.
-      const staleJoin = !!dto.joinVersions && (dto.joinVersions.length !== plots.length - 1
-        || dto.joinVersions.some((seen, index) => seen !== plots[index + 1]!.version));
-      if ((kind === 'SPLIT' || kind === 'MERGE') && !plots.every((plot) => plot.polygon)) {
-        throw new BadRequestException('Only plots with an area can be split or merged');
+      const staleJoin =
+        !!dto.joinVersions &&
+        (dto.joinVersions.length !== plots.length - 1 ||
+          dto.joinVersions.some(
+            (seen, index) => seen !== plots[index + 1]!.version,
+          ));
+      if (
+        (kind === 'SPLIT' || kind === 'MERGE') &&
+        !plots.every((plot) => plot.polygon)
+      ) {
+        throw new BadRequestException(
+          'Only plots with an area can be split or merged',
+        );
       }
 
       // A divide or join replaces plots, so it waits alone: while one waits for review its plots take no other survey,
@@ -410,11 +694,13 @@ export class SubmissionsService {
                   OR EXISTS (SELECT 1 FROM jsonb_array_elements(joined) j WHERE (j ->> 'featureId')::bigint = ANY(${bigints(ids)})))
            LIMIT 1`);
         if (busy[0]) {
-          throw new ConflictException(busy[0].kind === 'SPLIT' || busy[0].kind === 'MERGE'
-            ? `A plot here is in a split or merge waiting for review (survey #${busy[0].id})`
-            : survey
-              ? `A plot here has a survey waiting for review (survey #${busy[0].id}): it can be split or merged once that is decided`
-              : `A plot here has a survey waiting for review (survey #${busy[0].id}): it can be changed once that is decided`);
+          throw new ConflictException(
+            busy[0].kind === 'SPLIT' || busy[0].kind === 'MERGE'
+              ? `A plot here is in a split or merge waiting for review (survey #${busy[0].id})`
+              : survey
+                ? `A plot here has a survey waiting for review (survey #${busy[0].id}): it can be split or merged once that is decided`
+                : `A plot here has a survey waiting for review (survey #${busy[0].id}): it can be changed once that is decided`,
+          );
         }
       }
 
@@ -425,7 +711,10 @@ export class SubmissionsService {
                  AND feature_id IS NOT DISTINCT FROM ${dto.featureId ?? null}::bigint AS ok
             FROM survey.submissions WHERE submission_id = ${resubmitsId}
              AND NOT EXISTS (SELECT 1 FROM survey.submissions r WHERE r.resubmits_id = ${resubmitsId})`);
-        if (!rows[0]?.ok) throw new ConflictException('Only your own returned survey of this plot can be sent again, once');
+        if (!rows[0]?.ok)
+          throw new ConflictException(
+            'Only your own returned survey of this plot can be sent again, once',
+          );
       }
 
       // The visit: the plot's visits so far by anyone, plus one (a new plot's is the first). A fix of a returned survey is
@@ -433,89 +722,173 @@ export class SubmissionsService {
       const { rows: visits } = await tx.execute<{ n: number }>(
         resubmitsId !== undefined
           ? sql`SELECT visit_no::int AS n FROM survey.submissions WHERE submission_id = ${resubmitsId}`
-          : dto.featureId === undefined ? sql`SELECT 1 AS n`
-          : sql`SELECT GREATEST(${visitsOf(layerId, dto.featureId)} + ${survey ? 1 : 0}, 1) AS n`,
+          : dto.featureId === undefined
+            ? sql`SELECT 1 AS n`
+            : sql`SELECT GREATEST(${visitsOf(layerId, dto.featureId)} + ${survey ? 1 : 0}, 1) AS n`,
       );
       const visitNo = visits[0]!.n;
 
       // Photos are uploaded on their own first; here they are counted per field and joined to this submission.
-      const photos = !survey ? [] : (await tx.execute<{ id: number; fieldKey: string; far: boolean | null }>(sql`
+      const photos = !survey
+        ? []
+        : (
+            await tx.execute<{
+              id: number;
+              fieldKey: string;
+              far: boolean | null;
+            }>(sql`
         SELECT photo_id::int AS id, field_key AS "fieldKey",
                CASE WHEN capture_location IS NOT NULL
                     THEN ST_Distance(capture_location::geography, ${point(survey.location)}::geography) > ${form.maxDistanceM} END AS far
           FROM survey.photos
          WHERE upload_uuid = ANY(${`{${survey.photoUuids.join(',')}}`}::uuid[]) AND uploaded_by = ${actor.userId}
            AND submission_id IS NULL AND layer_id = ${layerId} AND feature_id IS NOT DISTINCT FROM ${dto.featureId ?? null}::bigint
-         FOR UPDATE`)).rows;  // locked, so the photo sweeper skips them until this survey is saved
+         FOR UPDATE`)
+          ).rows; // locked, so the photo sweeper skips them until this survey is saved
       if (survey && photos.length !== survey.photoUuids.length) {
-        throw new BadRequestException('Some photos have not been uploaded yet, or belong to another plot');
+        throw new BadRequestException(
+          'Some photos have not been uploaded yet, or belong to another plot',
+        );
       }
       const photoCounts: Record<string, number> = {};
-      for (const photo of photos) photoCounts[photo.fieldKey] = (photoCounts[photo.fieldKey] ?? 0) + 1;
+      for (const photo of photos)
+        photoCounts[photo.fieldKey] = (photoCounts[photo.fieldKey] ?? 0) + 1;
 
       // The answers: the app's form; on the web map only a divide carries answers (each part's, the kept part's are the
       // plot's), without photos and without the columns hidden from the caller. Other changes keep the plot's values.
       // Only the fields this file has, and not hidden from the person, are answered; an answer to another (an older app sends
       // them, or the app was not shown the value) is dropped, not refused, and the stored value stays as it is.
-      const fields = surveyFields(form.fields, await fileAttributes(tx, layerId), hidden);
-      const fileAnswers = (values: Record<string, unknown>) => answersFor(form.fields, fields, values);
+      const fields = surveyFields(
+        form.fields,
+        await fileAttributes(tx, layerId),
+        hidden,
+      );
+      const fileAnswers = (values: Record<string, unknown>) =>
+        answersFor(form.fields, fields, values);
       const newOnMap = !survey && kind === 'NEW_PLOT';
-      const answerFields = kind === 'SPLIT' || newOnMap ? await partFields(tx, form.fields, layerId, hidden) : [];
+      const answerFields =
+        kind === 'SPLIT' || newOnMap
+          ? await partFields(tx, form.fields, layerId, hidden)
+          : [];
       const partAnswers = (index: number, values: Record<string, unknown>) => {
         try {
           return checkValues(answerFields, current, fileAnswers(values), {});
         } catch (error) {
-          if (error instanceof BadRequestException) throw new BadRequestException(`Part ${PART_LETTERS[index]}: ${error.message}`);
+          if (error instanceof BadRequestException)
+            throw new BadRequestException(
+              `Part ${PART_LETTERS[index]}: ${error.message}`,
+            );
           throw error;
         }
       };
-      const keptValues = kind === 'SPLIT' ? dto.parts![dto.keepPart!]!.values : undefined;
-      const changes = survey ? checkValues(fields, current, fileAnswers(survey.values), photoCounts)
-        : keptValues ? partAnswers(dto.keepPart!, keptValues)
-        : newOnMap ? checkValues(answerFields, {}, fileAnswers((dto as MapChangeDto).values ?? {}), {})
-        : {};
+      const keptValues =
+        kind === 'SPLIT' ? dto.parts![dto.keepPart!]!.values : undefined;
+      const changes = survey
+        ? checkValues(fields, current, fileAnswers(survey.values), photoCounts)
+        : keptValues
+          ? partAnswers(dto.keepPart!, keptValues)
+          : newOnMap
+            ? checkValues(
+                answerFields,
+                {},
+                fileAnswers((dto as MapChangeDto).values ?? {}),
+                {},
+              )
+            : {};
       const stored: Record<string, Change & { changed: boolean }> = {};
-      for (const [key, change] of Object.entries(changes)) stored[key] = { ...change, changed: changed(change) };
+      for (const [key, change] of Object.entries(changes))
+        stored[key] = { ...change, changed: changed(change) };
       // A divide numbers its sub-plots from the plot's number (45.1, 45.2…): that number cannot change in the same survey.
       if (kind === 'SPLIT' && changedPlotNo(stored) !== null) {
-        throw new BadRequestException("Change the plot's number in a survey of its own, not while splitting it");
+        throw new BadRequestException(
+          "Change the plot's number in a survey of its own, not while splitting it",
+        );
       }
       // A survey that changes the plot's number (its Plot_No answer) needs a number free in the file.
       const editedNo = kind === 'EDIT' ? changedPlotNo(stored) : null;
-      if (editedNo !== null) await this.checkNumbersFree(tx, layerId, ids, [editedNo], [plots[0]!.plotNo]);
+      if (editedNo !== null)
+        await this.checkNumbersFree(
+          tx,
+          layerId,
+          ids,
+          [editedNo],
+          [plots[0]!.plotNo],
+        );
       // ...unless the parts' numbers are typed: then the part staying the plot may have a new one, kept as a change (checked
       // free with the other parts' numbers below).
-      const keptNo = kind === 'SPLIT' ? dto.parts![dto.keepPart!]!.plotNo : undefined;
+      const keptNo =
+        kind === 'SPLIT' ? dto.parts![dto.keepPart!]!.plotNo : undefined;
       if (keptNo !== undefined && keptNo !== plots[0]!.plotNo) {
-        const key = Object.keys(stored).find((name) => PLOT_NO_KEYS.includes(stored[name]!.property.toLowerCase())) ?? 'plot_no';
-        stored[key] = { label: 'Plot number', property: await plotNoKey(tx, layerId), source: 'FILE', old: plots[0]!.plotNo, new: keptNo, changed: true };
+        const key =
+          Object.keys(stored).find((name) =>
+            PLOT_NO_KEYS.includes(stored[name]!.property.toLowerCase()),
+          ) ?? 'plot_no';
+        stored[key] = {
+          label: 'Plot number',
+          property: await plotNoKey(tx, layerId),
+          source: 'FILE',
+          old: plots[0]!.plotNo,
+          new: keptNo,
+          changed: true,
+        };
       }
 
       // Shapes: checked first (type, range, size, GeoJSON), then measured in the database. `target` is the plot as it stands
       // (a join: all its plots together); the distance is from the phone to it (none from the web).
       if (dto.geometry) await parseShape(tx, dto.geometry);
-      for (const part of dto.parts ?? []) await parseShape(tx, part.geometry, 'A part');
+      for (const part of dto.parts ?? [])
+        await parseShape(tx, part.geometry, 'A part');
       const shape = dto.geometry ? geoJson(dto.geometry) : sql`NULL::geometry`;
-      const standing = (id: unknown) => sql`(SELECT COALESCE(s.current_geometry, f.geom) FROM (SELECT 1) one
+      const standing = (
+        id: unknown,
+      ) => sql`(SELECT COALESCE(s.current_geometry, f.geom) FROM (SELECT 1) one
                    LEFT JOIN ${featureTable(layerId)} f ON f.feature_id = ${id}
                    LEFT JOIN survey.feature_state s ON s.layer_id = ${layerId} AND s.feature_id = ${id})`;
       const target: SQL =
-        kind === 'NEW_PLOT' ? shape
-        : kind === 'MERGE' ? sql`(SELECT ST_Union(${standing(sql.raw('i.id'))}) FROM unnest(${bigints(ids)}) i(id))`
-        : standing(dto.featureId);
+        kind === 'NEW_PLOT'
+          ? shape
+          : kind === 'MERGE'
+            ? sql`(SELECT ST_Union(${standing(sql.raw('i.id'))}) FROM unnest(${bigints(ids)}) i(id))`
+            : standing(dto.featureId);
       let newShape: SQL = shape;
-      let oldShape: SQL = kind === 'EDIT' && dto.geometry ? target : sql`NULL::geometry`;
-      let parts: { no: string; geometry: unknown; areaSqM: number; changes?: Record<string, Change> }[] | null = null;
+      let oldShape: SQL =
+        kind === 'EDIT' && dto.geometry ? target : sql`NULL::geometry`;
+      let parts:
+        | {
+            no: string;
+            geometry: unknown;
+            areaSqM: number;
+            changes?: Record<string, Change>;
+          }[]
+        | null = null;
 
       if (kind === 'SPLIT') {
-        const partsJson = JSON.stringify(dto.parts!.map((part) => part.geometry));
+        const partsJson = JSON.stringify(
+          dto.parts!.map((part) => part.geometry),
+        );
         const partsSql = sql`SELECT e.ord, ST_Force2D(ST_SetSRID(ST_GeomFromGeoJSON(e.v), 4326)) AS g FROM jsonb_array_elements(${partsJson}::jsonb) WITH ORDINALITY e(v, ord)`;
         // Validity first, on its own: a union of a part that crosses itself would fail in PostGIS instead of being refused.
-        const { rows: validity } = await tx.execute<{ parts: boolean; plot: boolean }>(sql`
+        const { rows: validity } = await tx.execute<{
+          parts: boolean;
+          plot: boolean;
+        }>(sql`
             SELECT bool_and(ST_IsValid(p.g) AND NOT ST_IsEmpty(p.g) AND ST_Dimension(p.g) = 2) AS parts, ST_IsValid(${target}) AS plot FROM (${partsSql}) p`);
-        if (!validity[0]!.plot) throw new BadRequestException("This plot's boundary crosses itself, so it cannot be split. Have its boundary corrected first");
-        if (!validity[0]!.parts) throw new BadRequestException('A part crosses itself or has no area. Cut the plot again');
-        const { rows } = await tx.execute<{ minArea: number; area: number; uncovered: number; overlap: number; areas: number[]; children: number }>(sql`
+        if (!validity[0]!.plot)
+          throw new BadRequestException(
+            "This plot's boundary crosses itself, so it cannot be split. Have its boundary corrected first",
+          );
+        if (!validity[0]!.parts)
+          throw new BadRequestException(
+            'A part crosses itself or has no area. Cut the plot again',
+          );
+        const { rows } = await tx.execute<{
+          minArea: number;
+          area: number;
+          uncovered: number;
+          overlap: number;
+          areas: number[];
+          children: number;
+        }>(sql`
             WITH t AS (SELECT ${target} AS g),
                  p AS (${partsSql})
             SELECT min(ST_Area(p.g::geography)) AS "minArea", (SELECT ST_Area(g::geography) FROM t) AS area,
@@ -525,30 +898,66 @@ export class SubmissionsService {
                    (SELECT count(*)::int FROM survey.feature_state c WHERE c.layer_id = ${layerId} AND c.parent_feature_id = ${dto.featureId}) AS children
               FROM p`);
         const check = rows[0]!;
-        if (check.minArea < MIN_PART_SQ_M) throw new BadRequestException(`A part is smaller than ${MIN_PART_SQ_M} m²`);
-        const tolerance = Math.max(COVER_TOLERANCE.sqM, check.area * COVER_TOLERANCE.share);
+        if (check.minArea < MIN_PART_SQ_M)
+          throw new BadRequestException(
+            `A part is smaller than ${MIN_PART_SQ_M} m²`,
+          );
+        const tolerance = Math.max(
+          COVER_TOLERANCE.sqM,
+          check.area * COVER_TOLERANCE.share,
+        );
         if (check.uncovered > tolerance || check.overlap > tolerance) {
-          throw new BadRequestException('The parts must cover the plot exactly, without gaps or overlaps. Cut the plot again');
+          throw new BadRequestException(
+            'The parts must cover the plot exactly, without gaps or overlaps. Cut the plot again',
+          );
         }
         // Each part has its typed number; without typed numbers the kept part keeps the plot's and the others are numbered
         // on from the plot's earlier sub-plots: 45.1, 45.2… (a plot whose file has no number: by its id).
-        await this.checkPartNumbers(tx, layerId, dto.featureId!, plots[0]!.plotNo, dto.parts!);
-        const autoNumbers = dto.parts![0]!.plotNo === undefined
-          ? await this.nextSubNumbers(tx, layerId, dto.featureId!, plots[0]!.plotNo ?? String(dto.featureId), check.children, dto.parts!.length - 1)
-          : [];
+        await this.checkPartNumbers(
+          tx,
+          layerId,
+          dto.featureId!,
+          plots[0]!.plotNo,
+          dto.parts!,
+        );
+        const autoNumbers =
+          dto.parts![0]!.plotNo === undefined
+            ? await this.nextSubNumbers(
+                tx,
+                layerId,
+                dto.featureId!,
+                plots[0]!.plotNo ?? String(dto.featureId),
+                check.children,
+                dto.parts!.length - 1,
+              )
+            : [];
         parts = dto.parts!.flatMap((part, index) =>
-          index === dto.keepPart ? [] : [{
-            no: part.plotNo ?? autoNumbers.shift()!,
-            geometry: part.geometry,
-            areaSqM: check.areas[index]!,
-            ...(part.values ? { changes: partAnswers(index, part.values) } : {}),
-          }]);
+          index === dto.keepPart
+            ? []
+            : [
+                {
+                  no: part.plotNo ?? autoNumbers.shift()!,
+                  geometry: part.geometry,
+                  areaSqM: check.areas[index]!,
+                  ...(part.values
+                    ? { changes: partAnswers(index, part.values) }
+                    : {}),
+                },
+              ],
+        );
         newShape = geoJson(dto.parts![dto.keepPart!]!.geometry);
         oldShape = target;
       }
 
       // A new or joined plot's typed number is free in the file too (a join may keep a number of a plot it joins).
-      if (dto.plotNo !== undefined) await this.checkNumbersFree(tx, layerId, ids, [dto.plotNo], plots.map((plot) => plot.plotNo));
+      if (dto.plotNo !== undefined)
+        await this.checkNumbersFree(
+          tx,
+          layerId,
+          ids,
+          [dto.plotNo],
+          plots.map((plot) => plot.plotNo),
+        );
 
       if (kind === 'MERGE') {
         // Plots in one touching group with the plot the join started from; the others are named, so the person knows
@@ -558,14 +967,26 @@ export class SubmissionsService {
             SELECT i.ord, ST_ClusterDBSCAN(ST_Buffer(${standing(sql.raw('i.id'))}::geography, ${TOUCH_M})::geometry, 0, 1) OVER () AS grp
               FROM unnest(${bigints(ids)}) WITH ORDINALITY i(id, ord))
           SELECT ord::int FROM c WHERE grp IS DISTINCT FROM (SELECT grp FROM c WHERE ord = 1) ORDER BY ord`);
-        if (apart.length) throw new BadRequestException(notTouching(plots, apart.map(({ ord }) => ord)));
+        if (apart.length)
+          throw new BadRequestException(
+            notTouching(
+              plots,
+              apart.map(({ ord }) => ord),
+            ),
+          );
         newShape = target;
         oldShape = sql`(SELECT ST_Collect(${standing(sql.raw('i.id'))}) FROM unnest(${bigints(ids)}) i(id))`;
       }
 
       const loc = survey?.location ?? null;
       const deviceTime = survey?.deviceTime ?? new Date().toISOString();
-      const { rows: measured } = await tx.execute<{ valid: boolean | null; sameKind: boolean | null; distance: number; inside: boolean; recent: number }>(sql`
+      const { rows: measured } = await tx.execute<{
+        valid: boolean | null;
+        sameKind: boolean | null;
+        distance: number;
+        inside: boolean;
+        recent: number;
+      }>(sql`
           SELECT CASE WHEN g.shape IS NOT NULL THEN ST_IsValid(g.shape) AND NOT ST_IsEmpty(g.shape) END AS valid,
                  CASE WHEN g.shape IS NOT NULL THEN ST_Dimension(g.shape) =
                    COALESCE((SELECT ST_Dimension(geom) FROM ${featureTable(layerId)} LIMIT 1), ${place.surveyMade ? 2 : null}::int) END AS "sameKind",
@@ -578,38 +999,75 @@ export class SubmissionsService {
                      AND device_time < ${deviceTime}::timestamptz + make_interval(secs => ${TOO_FAST.seconds})) AS recent
             FROM (SELECT ${shape} AS shape, ${target} AS target, ${loc ? point(loc) : sql`NULL::geometry`} AS loc) g`);
       const geo = measured[0]!;
-      if (geo.valid === false) throw new BadRequestException('The shape crosses itself or is empty. Draw it again');
-      if (geo.sameKind === false) throw new BadRequestException('The shape must be of the same kind as the plots of this file');
+      if (geo.valid === false)
+        throw new BadRequestException(
+          'The shape crosses itself or is empty. Draw it again',
+        );
+      if (geo.sameKind === false)
+        throw new BadRequestException(
+          'The shape must be of the same kind as the plots of this file',
+        );
       if (newOnMap) {
-        const problem = newPlotProblem(await checkNewPlot(tx, { layerId, surveyMade: place.surveyMade, placeCd: place.schemeCd }, shape));
+        const problem = newPlotProblem(
+          await checkNewPlot(
+            tx,
+            { layerId, surveyMade: place.surveyMade, placeCd: place.schemeCd },
+            shape,
+          ),
+        );
         if (problem) throw new BadRequestException(problem);
       }
 
       // A change on the web map is saved at once, so one made on a plot that changed since it was opened is refused.
-      if (!survey && kind !== 'NEW_PLOT' && (dto.baseVersion !== version || staleJoin)) {
-        throw new ConflictException('This plot was changed since you opened it. Open it again');
+      if (
+        !survey &&
+        kind !== 'NEW_PLOT' &&
+        (dto.baseVersion !== version || staleJoin)
+      ) {
+        throw new ConflictException(
+          'This plot was changed since you opened it. Open it again',
+        );
       }
       // A survey is made at the plot: from farther than the form's distance limit (to the plot's shape; 0 inside it) it
       // is refused, not just flagged. The app checks the same before it sends.
       if (survey && geo.distance > form.maxDistanceM) {
         throw new BadRequestException(
-          `You are ${Math.round(geo.distance)} m from the plot. A survey can be sent only within ${form.maxDistanceM} m of it: go to the plot and submit again`);
+          `You are ${Math.round(geo.distance)} m from the plot. A survey can be sent only within ${form.maxDistanceM} m of it: go to the plot and submit again`,
+        );
       }
       const flags: Flag[] = [];
       if (survey && loc) {
         // Mock detection is the phone's own word; an accuracy of exactly 0 m is what fake-GPS apps send.
         if (loc.mock || loc.accuracyM === 0) flags.push('MOCK_LOCATION');
         if (loc.accuracyM > form.maxAccuracyM) flags.push('POOR_ACCURACY');
-        if (clockIsOff({ deviceMs: Date.parse(deviceTime), nowMs: Date.now(), sentOffline: !!survey.sentOffline, fixMs: loc.fixTime ? Date.parse(loc.fixTime) : null })) {
+        if (
+          clockIsOff({
+            deviceMs: Date.parse(deviceTime),
+            nowMs: Date.now(),
+            sentOffline: !!survey.sentOffline,
+            fixMs: loc.fixTime ? Date.parse(loc.fixTime) : null,
+          })
+        ) {
           flags.push('CLOCK_SKEW');
         }
         if (geo.recent >= TOO_FAST.count) flags.push('TOO_FAST');
-        if (photos.some((photo) => photo.far)) flags.push('PHOTO_LOCATION_MISMATCH');
-        if (kind !== 'NEW_PLOT' && (dto.baseVersion !== version || staleJoin)) flags.push('STALE_BASE');
+        if (photos.some((photo) => photo.far))
+          flags.push('PHOTO_LOCATION_MISMATCH');
+        if (kind !== 'NEW_PLOT' && (dto.baseVersion !== version || staleJoin))
+          flags.push('STALE_BASE');
       }
 
-      const joined = kind === 'MERGE' ? plots.map((plot) => ({ featureId: plot.id, plotNo: plot.plotNo })) : null;
-      const reviewOn = !!survey && (await tx.execute<{ on: boolean }>(sql`SELECT survey.review_on(${place.schemeCd}) AS on`)).rows[0]!.on;
+      const joined =
+        kind === 'MERGE'
+          ? plots.map((plot) => ({ featureId: plot.id, plotNo: plot.plotNo }))
+          : null;
+      const reviewOn =
+        !!survey &&
+        (
+          await tx.execute<{ on: boolean }>(
+            sql`SELECT survey.review_on(${place.schemeCd}) AS on`,
+          )
+        ).rows[0]!.on;
       const { rows: inserted } = await tx.execute<{ id: number }>(sql`
         INSERT INTO survey.submissions (client_uuid, kind, layer_id, feature_id, form_id, base_version, resubmits_id, zone_cd, scheme_cd,
                village_id, parent_scheme_cd, visit_no, remarks, changes, plot_no, parts, joined, old_geometry, new_geometry, user_id, role_id,
@@ -631,8 +1089,13 @@ export class SubmissionsService {
         RETURNING submission_id::int AS id`);
       const id = inserted[0]!.id;
       if (photos.length > 0) {
-        const joined = await tx.execute(sql`UPDATE survey.photos SET submission_id = ${id} WHERE photo_id = ANY(${`{${photos.map((p) => p.id).join(',')}}`}::bigint[]) AND submission_id IS NULL`);
-        if (joined.rowCount !== photos.length) throw new ConflictException('A photo was removed before the survey was saved. Take it again');
+        const joined = await tx.execute(
+          sql`UPDATE survey.photos SET submission_id = ${id} WHERE photo_id = ANY(${`{${photos.map((p) => p.id).join(',')}}`}::bigint[]) AND submission_id IS NULL`,
+        );
+        if (joined.rowCount !== photos.length)
+          throw new ConflictException(
+            'A photo was removed before the survey was saved. Take it again',
+          );
       }
       for (const featureId of ids) {
         await tx.execute(sql`
@@ -642,32 +1105,59 @@ export class SubmissionsService {
       }
       const detail = {
         kind,
-        changed: Object.values(stored).filter((change) => change.changed).length,
+        changed: Object.values(stored).filter((change) => change.changed)
+          .length,
         shape: kind !== 'EDIT' || !!dto.geometry,
         photos: photos.length,
         flags,
         reviewMode: reviewOn,
         ...(dto.plotNo ? { plotNo: dto.plotNo } : {}),
         ...(parts ? { parts: parts.map((part) => part.no) } : {}),
-        ...(joined ? { joined: joined.map((plot) => plot.plotNo ?? plot.featureId) } : {}),
+        ...(joined
+          ? { joined: joined.map((plot) => plot.plotNo ?? plot.featureId) }
+          : {}),
         ...(resubmitsId ? { resubmits: resubmitsId } : {}),
       };
       // Every plot of a join has the survey in its history.
       for (const featureId of ids.length > 0 ? ids : [null]) {
         await writeLog(tx, client, actor, {
-          schemeCd: place.schemeCd, layerId, featureId, submissionId: id, event: resubmitsId ? 'RESUBMITTED' : 'SUBMITTED', detail,
+          schemeCd: place.schemeCd,
+          layerId,
+          featureId,
+          submissionId: id,
+          event: resubmitsId ? 'RESUBMITTED' : 'SUBMITTED',
+          detail,
         });
       }
       if (!reviewOn) {
-        await applyApproval(tx, { id, kind, layerId, featureId: dto.featureId ?? null, schemeCd: place.schemeCd, changes: stored, joined, parts });
+        await applyApproval(tx, {
+          id,
+          kind,
+          layerId,
+          featureId: dto.featureId ?? null,
+          schemeCd: place.schemeCd,
+          changes: stored,
+          joined,
+          parts,
+        });
         for (const featureId of ids.length > 0 ? ids : [null]) {
           await writeLog(tx, client, actor, {
-            schemeCd: place.schemeCd, layerId, featureId, submissionId: id, event: 'AUTO_APPROVED', system: true,
+            schemeCd: place.schemeCd,
+            layerId,
+            featureId,
+            submissionId: id,
+            event: 'AUTO_APPROVED',
+            system: true,
             detail: { because: survey ? 'REVIEW_MODE_OFF' : 'WEB_MAP' },
           });
         }
       }
-      return { id, status: reviewOn ? 'SUBMITTED' : 'APPROVED', flags, duplicate: false };
+      return {
+        id,
+        status: reviewOn ? 'SUBMITTED' : 'APPROVED',
+        flags,
+        duplicate: false,
+      };
     });
   }
 
@@ -677,11 +1167,18 @@ export class SubmissionsService {
     return this.access.tx(actor, client, async (tx) => {
       // Surveys of files the caller may not see on the map are not listed; values hidden from them are neither shown nor searched.
       const masks = await surveyMasks(tx, this.access, client);
-      const where: SQL[] = [seesRow(actor.userId, 's.user_id'), sql`s.layer_id <> ALL(${layerIdList(masks.denied)})`];
+      const where: SQL[] = [
+        seesRow(actor.userId, 's.user_id'),
+        sql`s.layer_id <> ALL(${layerIdList(masks.denied)})`,
+      ];
       if (q.status) where.push(sql`s.status = ${q.status}`);
-      if (q.schemeCd !== undefined) where.push(sql`s.scheme_cd = ${q.schemeCd}`);
+      if (q.schemeCd !== undefined)
+        where.push(sql`s.scheme_cd = ${q.schemeCd}`);
       // A village's own file has the village (a negative code) as its place.
-      if (q.kind) where.push(q.kind === 'village' ? sql`s.scheme_cd < 0` : sql`s.scheme_cd > 0`);
+      if (q.kind)
+        where.push(
+          q.kind === 'village' ? sql`s.scheme_cd < 0` : sql`s.scheme_cd > 0`,
+        );
       if (q.userId !== undefined) where.push(sql`s.user_id = ${q.userId}`);
       if (q.mine === 'true') where.push(sql`s.user_id = ${actor.userId}`);
       if (q.toReview === 'true') where.push(MAY_REVIEW(actor.userId));
@@ -700,24 +1197,30 @@ export class SubmissionsService {
         // Short words: the numbers exactly and the names, not the values (see SHORT_SEARCH).
         const long = words.length > SHORT_SEARCH;
         const plotNo = plotNoMatch(sql`x.plot_no`, words, pattern);
-        const numbered = masks.masked.filter((layerId) => !masks.noNumber.includes(layerId));
+        const numbered = masks.masked.filter(
+          (layerId) => !masks.noNumber.includes(layerId),
+        );
         const people = sql`SELECT user_id FROM auth.users WHERE full_name ILIKE ${pattern}`;
         // A scheme by name: its own surveys and the village surveys made in it. A village by name: its surveys.
         const schemes = sql`SELECT h.lvl3_cd FROM master.proj_hier h WHERE h.lvl3_value ILIKE ${pattern}`;
         const villages = sql`SELECT v.village_id FROM gis.villages v WHERE v.name ILIKE ${pattern}`;
-        const ids = await foundIds(tx, [
-          ...(number === null ? [] : [sql`SELECT ${number}::bigint`]),
-          sql`SELECT x.submission_id FROM survey.submissions x WHERE x.user_id IN (${people})`,
-          sql`SELECT x.submission_id FROM survey.submissions x WHERE x.scheme_cd IN (${schemes}) OR x.parent_scheme_cd IN (${schemes})`,
-          sql`SELECT x.submission_id FROM survey.submissions x WHERE x.village_id IN (${villages})`,
-          sql`SELECT x.submission_id FROM survey.submissions x WHERE x.layer_id = ANY(${layerIdList(numbered)}) AND ${plotNo}`,
-          ...(long
-            ? [
-                sql`SELECT x.submission_id FROM survey.submissions x WHERE x.remarks ILIKE ${pattern}`,
-                sql`SELECT x.submission_id FROM survey.submissions x WHERE x.changes::text ILIKE ${pattern} AND x.layer_id <> ALL(${layerIdList(masks.masked)})`,
-              ]
-            : []),
-        ], SPARSE_VALUES);
+        const ids = await foundIds(
+          tx,
+          [
+            ...(number === null ? [] : [sql`SELECT ${number}::bigint`]),
+            sql`SELECT x.submission_id FROM survey.submissions x WHERE x.user_id IN (${people})`,
+            sql`SELECT x.submission_id FROM survey.submissions x WHERE x.scheme_cd IN (${schemes}) OR x.parent_scheme_cd IN (${schemes})`,
+            sql`SELECT x.submission_id FROM survey.submissions x WHERE x.village_id IN (${villages})`,
+            sql`SELECT x.submission_id FROM survey.submissions x WHERE x.layer_id = ANY(${layerIdList(numbered)}) AND ${plotNo}`,
+            ...(long
+              ? [
+                  sql`SELECT x.submission_id FROM survey.submissions x WHERE x.remarks ILIKE ${pattern}`,
+                  sql`SELECT x.submission_id FROM survey.submissions x WHERE x.changes::text ILIKE ${pattern} AND x.layer_id <> ALL(${layerIdList(masks.masked)})`,
+                ]
+              : []),
+          ],
+          SPARSE_VALUES,
+        );
         where.push(
           ids !== null
             ? idIn(sql`s.submission_id`, ids)
@@ -761,15 +1264,30 @@ export class SubmissionsService {
               JOIN access a ON a.node = d.scheme_cd
              WHERE ${filter} LIMIT ${COUNT_CAP + 1}) capped`),
       ]);
-      const shown = rows.map((row) => (masks.noNumber.includes(row.layerId) ? { ...row, plotNo: null } : row));
-      return { rows: shown, total: total[0]!.n, page: q.page, pageSize: q.pageSize };
+      const shown = rows.map((row) =>
+        masks.noNumber.includes(row.layerId) ? { ...row, plotNo: null } : row,
+      );
+      return {
+        rows: shown,
+        total: total[0]!.n,
+        page: q.page,
+        pageSize: q.pageSize,
+      };
     });
   }
 
   /** Everything about one submission, for review: values old and new, shapes, photos, where, device, history. */
   detail(actor: Actor, client: ClientInfo, id: number) {
     return this.access.tx(actor, client, async (tx) => {
-      const { rows } = await tx.execute<Record<string, unknown> & { layerId: number; featureId: number | null; sessionId: string; userId: number; status: string }>(sql`
+      const { rows } = await tx.execute<
+        Record<string, unknown> & {
+          layerId: number;
+          featureId: number | null;
+          sessionId: string;
+          userId: number;
+          status: string;
+        }
+      >(sql`
         SELECT s.submission_id::int AS id, s.client_uuid AS "clientUuid", s.kind, s.layer_id::int AS "layerId", s.feature_id::float8 AS "featureId", ${PLOT_NO('s')},
                l.name AS "layerName", d.name AS "fileName", f.version AS "formVersion", f.fields AS "formFields", s.base_version AS "baseVersion",
                s.resubmits_id::int AS "resubmitsId", (SELECT x.submission_id::int FROM survey.submissions x WHERE x.resubmits_id = s.submission_id) AS "resubmittedAs",
@@ -804,16 +1322,38 @@ export class SubmissionsService {
          WHERE s.submission_id = ${id}`);
       const row = rows[0];
       if (!row) throw new NotFoundException('Survey not found');
-      if (!(await mayRead(this.access, tx, client, actor, row['nodeCd'] as number, row.userId))) throw new NotFoundException('Survey not found');
+      if (
+        !(await mayRead(
+          this.access,
+          tx,
+          client,
+          actor,
+          row['nodeCd'] as number,
+          row.userId,
+        ))
+      )
+        throw new NotFoundException('Survey not found');
       // The file must be one the caller may see on the map; the columns hidden from them there stay hidden here.
-      const hidden = (await layerMasks(tx, this.access, client, [row.layerId])).get(row.layerId);
+      const hidden = (
+        await layerMasks(tx, this.access, client, [row.layerId])
+      ).get(row.layerId);
       if (!hidden) throw new NotFoundException('Survey not found');
-      const approver = (await this.access.decideAt(tx, client, 'survey.APPROVE', row['nodeCd'] as number)).allowed;
+      const approver = (
+        await this.access.decideAt(
+          tx,
+          client,
+          'survey.APPROVE',
+          row['nodeCd'] as number,
+        )
+      ).allowed;
       const { rows: photos } = await tx.execute(sql`
         SELECT photo_id::int AS id, field_key AS "fieldKey", taken_at AS "takenAt", size_bytes AS size, sha256, bearing_deg AS bearing,
                CASE WHEN capture_location IS NOT NULL THEN json_build_object('lat', ST_Y(capture_location), 'lon', ST_X(capture_location)) END AS location
           FROM survey.photos WHERE submission_id = ${id} ORDER BY field_key, photo_id`);
-      const plot = row.featureId === null ? null : await this.plotGeometry(tx, row.layerId, row.featureId);
+      const plot =
+        row.featureId === null
+          ? null
+          : await this.plotGeometry(tx, row.layerId, row.featureId);
       // The plot's history: a surveyor sees only the entries of her own surveys of it (as on the plot's page).
       const { rows: history } = await tx.execute(sql`
         SELECT l.log_id::int AS id, l.occurred_at AS at, l.event, l.submission_id::int AS "submissionId", u.full_name AS who,
@@ -826,13 +1366,23 @@ export class SubmissionsService {
       const attributes = await fileAttributes(tx, row.layerId);
       const shows = (property: string) => !hidden.includes(property);
       const keep = (changes: Record<string, Change> | null) =>
-        changes && Object.fromEntries(Object.entries(changes).filter(([, change]) => shows(change.property)));
+        changes &&
+        Object.fromEntries(
+          Object.entries(changes).filter(([, change]) =>
+            shows(change.property),
+          ),
+        );
       const { nodeCd: _node, sessionId: _session, ...rest } = row;
       rest['changes'] = keep(row['changes'] as Record<string, Change>);
-      rest['formFields'] = fieldsOfFile(row['formFields'] as FormField[], attributes).filter((field) => shows(propertyOf(field)));
+      rest['formFields'] = fieldsOfFile(
+        row['formFields'] as FormField[],
+        attributes,
+      ).filter((field) => shows(propertyOf(field)));
       const hidesNo = hidesPlotNo(hidden);
       if (Array.isArray(row['parts'])) {
-        rest['parts'] = (row['parts'] as { no?: string; changes?: Record<string, Change> }[]).map((part) => ({
+        rest['parts'] = (
+          row['parts'] as { no?: string; changes?: Record<string, Change> }[]
+        ).map((part) => ({
           ...part,
           ...(part.changes ? { changes: keep(part.changes) } : {}),
           ...(hidesNo ? { no: null } : {}),
@@ -840,16 +1390,33 @@ export class SubmissionsService {
       }
       if (hidesNo) {
         rest['plotNo'] = null;
-        if (Array.isArray(row['joined'])) rest['joined'] = (row['joined'] as object[]).map((plot) => ({ ...plot, plotNo: null }));
+        if (Array.isArray(row['joined']))
+          rest['joined'] = (row['joined'] as object[]).map((plot) => ({
+            ...plot,
+            plotNo: null,
+          }));
       }
-      return { ...rest, photos, plotGeometry: plot, history: hidesNo ? withoutPlotNumbers(history) : history };
+      return {
+        ...rest,
+        photos,
+        plotGeometry: plot,
+        history: hidesNo ? withoutPlotNumbers(history) : history,
+      };
     });
   }
 
   /** The plot's shape now. A replaced or deleted file has no feature table any more: then only an approved shape is left. */
-  private async plotGeometry(tx: Pick<Tx, 'execute'>, layerId: number, featureId: number) {
-    const { rows: table } = await tx.execute<{ exists: boolean }>(sql`SELECT to_regclass(${`gis.f_${layerId}`}) IS NOT NULL AS exists`);
-    const imported = table[0]!.exists ? sql`(SELECT f.geom FROM ${featureTable(layerId)} f WHERE f.feature_id = ${featureId})` : sql`NULL::geometry`;
+  private async plotGeometry(
+    tx: Pick<Tx, 'execute'>,
+    layerId: number,
+    featureId: number,
+  ) {
+    const { rows: table } = await tx.execute<{ exists: boolean }>(
+      sql`SELECT to_regclass(${`gis.f_${layerId}`}) IS NOT NULL AS exists`,
+    );
+    const imported = table[0]!.exists
+      ? sql`(SELECT f.geom FROM ${featureTable(layerId)} f WHERE f.feature_id = ${featureId})`
+      : sql`NULL::geometry`;
     const { rows } = await tx.execute<{ geometry: unknown }>(sql`
       SELECT ST_AsGeoJSON(COALESCE(s.current_geometry, ${imported}), 7)::jsonb AS geometry
         FROM (SELECT 1) one LEFT JOIN survey.feature_state s ON s.layer_id = ${layerId} AND s.feature_id = ${featureId}`);
@@ -862,19 +1429,43 @@ export class SubmissionsService {
    * number is left out everywhere (values, lineage, history).
    */
   plot(actor: Actor, client: ClientInfo, layerId: number, featureId: number) {
-    return this.access.tx(actor, client, async (tx) => (await this.plotIn(tx, actor, client, layerId, featureId)).plot);
+    return this.access.tx(
+      actor,
+      client,
+      async (tx) =>
+        (await this.plotIn(tx, actor, client, layerId, featureId)).plot,
+    );
   }
 
   /** The plot as plot() answers it, and the columns hidden from the caller in its file. */
-  async plotIn(tx: Tx, actor: Actor, client: ClientInfo, layerId: number, featureId: number) {
+  async plotIn(
+    tx: Tx,
+    actor: Actor,
+    client: ClientInfo,
+    layerId: number,
+    featureId: number,
+  ) {
     const place = await layerPlace(tx, layerId);
-    const decision = await this.access.decideAt(tx, client, 'survey.VIEW', place.nodeCd);
-    if (!place.live || !decision.allowed) throw new NotFoundException('Plot not found');
+    const decision = await this.access.decideAt(
+      tx,
+      client,
+      'survey.VIEW',
+      place.nodeCd,
+    );
+    if (!place.live || !decision.allowed)
+      throw new NotFoundException('Plot not found');
     const hidden = await fileView(tx, this.access, client, layerId);
     const hidesNo = hidesPlotNo(hidden);
     // A surveyor sees her own photos and history of the plot; someone who may approve here sees everyone's.
-    const approver = (await this.access.decideAt(tx, client, 'survey.APPROVE', place.nodeCd)).allowed;
-    const { rows } = await tx.execute<Record<string, unknown> & { found: boolean; values: Record<string, unknown> }>(sql`
+    const approver = (
+      await this.access.decideAt(tx, client, 'survey.APPROVE', place.nodeCd)
+    ).allowed;
+    const { rows } = await tx.execute<
+      Record<string, unknown> & {
+        found: boolean;
+        values: Record<string, unknown>;
+      }
+    >(sql`
       SELECT (f.feature_id IS NOT NULL OR s.current_geometry IS NOT NULL) AS found,
              COALESCE(s.current_values, f.properties, '{}'::jsonb) AS values, COALESCE(s.version, 0) AS version,
              -- A plot only changed on the web map (a new, divided or joined plot: approved, but no survey with a location)
@@ -907,8 +1498,13 @@ export class SubmissionsService {
                                                   WHERE x.layer_id = ${layerId} AND x.feature_id = ${featureId} AND x.user_id = ${actor.userId}))
        ORDER BY l.log_id DESC LIMIT 200`);
     const { found: _found, ...plot } = rows[0];
-    const values = Object.fromEntries(Object.entries(plot.values).filter(([name]) =>
-      !hidden.includes(name) && !(hidesNo && PLOT_NO_KEYS.includes(name.toLowerCase()))));
+    const values = Object.fromEntries(
+      Object.entries(plot.values).filter(
+        ([name]) =>
+          !hidden.includes(name) &&
+          !(hidesNo && PLOT_NO_KEYS.includes(name.toLowerCase())),
+      ),
+    );
     const lineage = await plotLineage(tx, layerId, featureId);
     return {
       hidden,
@@ -935,26 +1531,60 @@ export class SubmissionsService {
   review(actor: Actor, client: ClientInfo, id: number, dto: ReviewDto) {
     const note = dto.note?.trim() || null;
     if (dto.decision !== 'APPROVE' && !note) {
-      throw new BadRequestException('Give the reason, so the surveyor knows what to do');
+      throw new BadRequestException(
+        'Give the reason, so the surveyor knows what to do',
+      );
     }
-    const status = { APPROVE: 'APPROVED', RETURN: 'RETURNED', REJECT: 'REJECTED' }[dto.decision];
-    const event: SurveyEvent = ({ APPROVE: 'REVIEW_APPROVED', RETURN: 'REVIEW_RETURNED', REJECT: 'REVIEW_REJECTED' } as const)[dto.decision];
+    const status = {
+      APPROVE: 'APPROVED',
+      RETURN: 'RETURNED',
+      REJECT: 'REJECTED',
+    }[dto.decision];
+    const event: SurveyEvent = (
+      {
+        APPROVE: 'REVIEW_APPROVED',
+        RETURN: 'REVIEW_RETURNED',
+        REJECT: 'REVIEW_REJECTED',
+      } as const
+    )[dto.decision];
     return this.access.tx(actor, client, async (tx) => {
-      const { rows: found } = await tx.execute<{ layerId: number; schemeCd: number }>(sql`
+      const { rows: found } = await tx.execute<{
+        layerId: number;
+        schemeCd: number;
+      }>(sql`
         SELECT layer_id::int AS "layerId", scheme_cd AS "schemeCd" FROM survey.submissions WHERE submission_id = ${id}`);
       if (!found[0]) throw new NotFoundException('Survey not found');
       const place = await layerPlace(tx, found[0].layerId);
-      if (!(await this.access.decideAt(tx, client, 'survey.VIEW', place.nodeCd)).allowed) throw new NotFoundException('Survey not found');
+      if (
+        !(await this.access.decideAt(tx, client, 'survey.VIEW', place.nodeCd))
+          .allowed
+      )
+        throw new NotFoundException('Survey not found');
       // The file must be one the caller may see on the map, as for the survey's page.
-      if (!(await layerMasks(tx, this.access, client, [found[0].layerId])).get(found[0].layerId)) throw new NotFoundException('Survey not found');
+      if (
+        !(await layerMasks(tx, this.access, client, [found[0].layerId])).get(
+          found[0].layerId,
+        )
+      )
+        throw new NotFoundException('Survey not found');
       await this.require(tx, client, 'survey.APPROVE', place);
       await lockScheme(tx, found[0].schemeCd);
       // Holding the permission is not enough: only the people listed for the scheme (Configuration) decide its surveys. Read
       // under the scheme's lock, so a reviewer taken off meanwhile decides nothing.
       const { rows: listed } = await tx.execute(sql`
         SELECT 1 FROM survey.scheme_reviewers WHERE scheme_cd = ${found[0].schemeCd} AND user_id = ${actor.userId}`);
-      if (listed.length === 0) throw new ForbiddenException('You are not a reviewer for this scheme');
-      const { rows } = await tx.execute<Approvable & { status: string; userId: number; reviewer: string | null; gone: boolean; surveyor: string; surveyedAt: string } & Record<string, unknown>>(sql`
+      if (listed.length === 0)
+        throw new ForbiddenException('You are not a reviewer for this scheme');
+      const { rows } = await tx.execute<
+        Approvable & {
+          status: string;
+          userId: number;
+          reviewer: string | null;
+          gone: boolean;
+          surveyor: string;
+          surveyedAt: string;
+        } & Record<string, unknown>
+      >(sql`
         SELECT s.submission_id::int AS id, s.kind, s.layer_id::int AS "layerId", s.feature_id::float8 AS "featureId",
                s.scheme_cd AS "schemeCd", s.changes, s.joined, s.parts, s.status, s.user_id::int AS "userId", r.full_name AS reviewer,
                (SELECT u.full_name FROM auth.users u WHERE u.user_id = s.user_id) AS surveyor, s.received_at AS "surveyedAt",
@@ -965,14 +1595,21 @@ export class SubmissionsService {
          WHERE s.submission_id = ${id} FOR UPDATE OF s`);
       const s = rows[0]!;
       if (s.status !== 'SUBMITTED') {
-        throw new ConflictException(`Already ${s.status.toLowerCase()}${s.reviewer ? ` by ${s.reviewer}` : ' automatically'}`);
+        throw new ConflictException(
+          `Already ${s.status.toLowerCase()}${s.reviewer ? ` by ${s.reviewer}` : ' automatically'}`,
+        );
       }
-      if (s.userId === actor.userId) throw new ForbiddenException('You cannot review your own survey');
+      if (s.userId === actor.userId)
+        throw new ForbiddenException('You cannot review your own survey');
       if (status === 'APPROVED' && !place.live) {
-        throw new ConflictException('This GIS file is no longer on the map: the survey can only be returned or rejected');
+        throw new ConflictException(
+          'This GIS file is no longer on the map: the survey can only be returned or rejected',
+        );
       }
       if (status === 'APPROVED' && s.gone) {
-        throw new ConflictException('This plot was merged into another meanwhile: the survey can only be returned or rejected');
+        throw new ConflictException(
+          'This plot was merged into another meanwhile: the survey can only be returned or rejected',
+        );
       }
       await tx.execute(sql`
         UPDATE survey.submissions SET status = ${status}, reviewed_by = ${actor.userId}, reviewed_at = now(), review_note = ${note},
@@ -988,8 +1625,17 @@ export class SubmissionsService {
       for (const featureId of s.kind === 'NEW_PLOT' ? [null] : plotsOf(s)) {
         // Who surveyed and when (the log row itself says who decided and when).
         await writeLog(tx, client, actor, {
-          event, schemeCd: s.schemeCd, layerId: s.layerId, featureId, submissionId: id, reason: note,
-          detail: { surveyorId: s.userId, surveyor: s.surveyor, surveyedAt: s.surveyedAt },
+          event,
+          schemeCd: s.schemeCd,
+          layerId: s.layerId,
+          featureId,
+          submissionId: id,
+          reason: note,
+          detail: {
+            surveyorId: s.userId,
+            surveyor: s.surveyor,
+            surveyedAt: s.surveyedAt,
+          },
         });
       }
       return { id, status };

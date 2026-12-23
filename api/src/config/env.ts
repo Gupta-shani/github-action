@@ -16,7 +16,11 @@ export interface DbLogin {
  * The database roles the API and the tile server connect as. Their names are fixed by the migrations (which grant to
  * them), so .env holds only their passwords.
  */
-export const DB_ROLES = { auth: 'portal_auth_svc', app: 'portal_app', tiles: 'portal_tiles' } as const;
+export const DB_ROLES = {
+  auth: 'portal_auth_svc',
+  app: 'portal_app',
+  tiles: 'portal_tiles',
+} as const;
 
 export interface Env {
   /** The address the API listens on (default 0.0.0.0: every interface). */
@@ -84,7 +88,9 @@ function requireOrigin(config: Record<string, unknown>, key: string): string {
     origin = null;
   }
   if (origin !== value || !/^https?:/.test(value)) {
-    throw new Error(`Environment variable ${key} must be one origin such as https://portal.example.in (no *, path or trailing /)`);
+    throw new Error(
+      `Environment variable ${key} must be one origin such as https://portal.example.in (no *, path or trailing /)`,
+    );
   }
   return value;
 }
@@ -124,7 +130,9 @@ function optionalString(
 function requirePort(config: Record<string, unknown>, key: string): number {
   const value = requirePositiveInt(config, key);
   if (value > 65_535) {
-    throw new Error(`Environment variable ${key} must be a port number (1-65535)`);
+    throw new Error(
+      `Environment variable ${key} must be a port number (1-65535)`,
+    );
   }
   return value;
 }
@@ -133,7 +141,11 @@ function isTrue(config: Record<string, unknown>, key: string): boolean {
   return optionalString(config, key, 'false').toLowerCase() === 'true';
 }
 
-function dbLogin(config: Record<string, unknown>, user: string, passwordKey: string): DbLogin {
+function dbLogin(
+  config: Record<string, unknown>,
+  user: string,
+  passwordKey: string,
+): DbLogin {
   return {
     host: requireString(config, 'DB_HOST'),
     port: requirePort(config, 'DB_PORT'),
@@ -165,8 +177,12 @@ export function validateEnv(config: Record<string, unknown>): Env {
     );
   }
   // The switch: off (the default) ignores DEV_FIXED_OTP altogether, so the code can stay in the file and be turned on and off.
-  const fixedOtpOn = optionalString(config, 'DEV_FIXED_OTP_ENABLED', 'false').toLowerCase() === 'true';
-  const fixedOtp = fixedOtpOn ? optionalString(config, 'DEV_FIXED_OTP', '') : '';
+  const fixedOtpOn =
+    optionalString(config, 'DEV_FIXED_OTP_ENABLED', 'false').toLowerCase() ===
+    'true';
+  const fixedOtp = fixedOtpOn
+    ? optionalString(config, 'DEV_FIXED_OTP', '')
+    : '';
   if (fixedOtp !== '') {
     if (!/^\d{6}$/.test(fixedOtp)) {
       throw new Error('Environment variable DEV_FIXED_OTP must be 6 digits');
@@ -245,7 +261,9 @@ export function validateEnv(config: Record<string, unknown>): Env {
     REDIS: {
       host: requireString(config, 'REDIS_HOST'),
       port: requirePort(config, 'REDIS_PORT'),
-      ...(optionalString(config, 'REDIS_PASSWORD', '') ? { password: optionalString(config, 'REDIS_PASSWORD', '') } : {}),
+      ...(optionalString(config, 'REDIS_PASSWORD', '')
+        ? { password: optionalString(config, 'REDIS_PASSWORD', '') }
+        : {}),
       ...(isTrue(config, 'REDIS_TLS') ? { tls: {} } : {}),
     },
     SMS_PROVIDER: smsProvider,

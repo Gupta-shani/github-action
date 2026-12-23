@@ -13,11 +13,20 @@ const redis = {
   multi() {
     let key = '';
     const chain = {
-      pfadd: (k: string, value: string) => ((key = k), failed.set(k, (failed.get(k) ?? new Set()).add(value)), chain),
+      pfadd: (k: string, value: string) => (
+        (key = k),
+        failed.set(k, (failed.get(k) ?? new Set()).add(value)),
+        chain
+      ),
       expire: () => chain,
       pfcount: () => chain,
       ttl: () => chain,
-      exec: async () => [[null, 1], [null, 1], [null, failed.get(key)!.size], [null, 42]],
+      exec: async () => [
+        [null, 1],
+        [null, 1],
+        [null, failed.get(key)!.size],
+        [null, 42],
+      ],
     };
     return chain;
   },
@@ -56,11 +65,19 @@ function run(options: {
         : {}),
     },
   };
-  const response = { headers: {} as Record<string, unknown>, header(name: string, value: unknown) { this.headers[name] = value; } };
+  const response = {
+    headers: {} as Record<string, unknown>,
+    header(name: string, value: unknown) {
+      this.headers[name] = value;
+    },
+  };
   const context = {
     getHandler: () => undefined,
     getClass: () => undefined,
-    switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
+    switchToHttp: () => ({
+      getRequest: () => request,
+      getResponse: () => response,
+    }),
   } as unknown as ExecutionContext;
   const reflector = {
     getAllAndOverride: () => options.isPublic ?? false,
@@ -77,7 +94,11 @@ function run(options: {
   return {
     request,
     response,
-    result: new SessionAuthGuard(reflector, sessions, redis as never).canActivate(context),
+    result: new SessionAuthGuard(
+      reflector,
+      sessions,
+      redis as never,
+    ).canActivate(context),
   };
 }
 
@@ -153,41 +174,75 @@ describe('SessionAuthGuard', () => {
   });
 
   it('refuses the mobile access token on every administration route, but not elsewhere', async () => {
-    for (const route of ['/api/v1/users', '/api/v1/users/:id', '/api/v1/roles', '/api/v1/role-assignments/:id',
-                         '/api/v1/access/catalog', '/api/v1/policies', '/api/v1/data-assignments', '/api/v1/hierarchy/nodes',
-                         '/api/v1/master-data/:type', '/api/v1/access-review']) {
-      await expect(run({ authorization: `Bearer ${ACCESS}`, route }).result).rejects.toThrow(/web portal only/);
+    for (const route of [
+      '/api/v1/users',
+      '/api/v1/users/:id',
+      '/api/v1/roles',
+      '/api/v1/role-assignments/:id',
+      '/api/v1/access/catalog',
+      '/api/v1/policies',
+      '/api/v1/data-assignments',
+      '/api/v1/hierarchy/nodes',
+      '/api/v1/master-data/:type',
+      '/api/v1/access-review',
+    ]) {
+      await expect(
+        run({ authorization: `Bearer ${ACCESS}`, route }).result,
+      ).rejects.toThrow(/web portal only/);
     }
-    for (const route of ['/api/v1/mobile/map/style', '/api/v1/survey/form', '/api/v1/session', '/api/v1/accessories']) {
-      await expect(run({ authorization: `Bearer ${ACCESS}`, route }).result).resolves.toBe(true);
+    for (const route of [
+      '/api/v1/mobile/map/style',
+      '/api/v1/survey/form',
+      '/api/v1/session',
+      '/api/v1/accessories',
+    ]) {
+      await expect(
+        run({ authorization: `Bearer ${ACCESS}`, route }).result,
+      ).resolves.toBe(true);
     }
     // The web session may use them.
-    await expect(run({ cookie: 'token', route: '/api/v1/users' }).result).resolves.toBe(true);
+    await expect(
+      run({ cookie: 'token', route: '/api/v1/users' }).result,
+    ).resolves.toBe(true);
   });
 
   it('answers 429 once one address has sent more than 60 different refused tokens in a minute', async () => {
     failed.clear();
     for (let i = 0; i < 60; i++) {
-      await expect(run({ authorization: `Bearer ${String(i).padStart(43, 'x')}`, ip: '10.9.9.9' }).result)
-        .rejects.toThrow(UnauthorizedException);
+      await expect(
+        run({
+          authorization: `Bearer ${String(i).padStart(43, 'x')}`,
+          ip: '10.9.9.9',
+        }).result,
+      ).rejects.toThrow(UnauthorizedException);
     }
-    const { result, response } = run({ cookie: 'another', live: false, ip: '10.9.9.9' });
+    const { result, response } = run({
+      cookie: 'another',
+      live: false,
+      ip: '10.9.9.9',
+    });
     await expect(result).rejects.toThrow(/Too many requests/);
     expect(response.headers['Retry-After']).toBe(42);
     // Another address is not affected.
-    await expect(run({ cookie: 'another', live: false, ip: '10.9.9.8' }).result).rejects.toThrow(UnauthorizedException);
+    await expect(
+      run({ cookie: 'another', live: false, ip: '10.9.9.8' }).result,
+    ).rejects.toThrow(UnauthorizedException);
   });
 
   it('keeps answering 401 to a tab that repeats one dead cookie', async () => {
     failed.clear();
     for (let i = 0; i < 100; i++) {
-      await expect(run({ cookie: 'dead', live: false, ip: '10.7.7.7' }).result).rejects.toThrow(UnauthorizedException);
+      await expect(
+        run({ cookie: 'dead', live: false, ip: '10.7.7.7' }).result,
+      ).rejects.toThrow(UnauthorizedException);
     }
   });
 
   it('does not count a request that sent no token at all', async () => {
     failed.clear();
-    await expect(run({ ip: '10.6.6.6' }).result).rejects.toThrow(UnauthorizedException);
+    await expect(run({ ip: '10.6.6.6' }).result).rejects.toThrow(
+      UnauthorizedException,
+    );
     expect(failed.size).toBe(0);
   });
 });

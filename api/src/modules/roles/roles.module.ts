@@ -9,7 +9,11 @@ import { RolesService } from './services/roles.service.js';
 
 @Module({
   imports: [AuthModule],
-  controllers: [RolesController, RoleAssignmentsController, AccessReviewController],
+  controllers: [
+    RolesController,
+    RoleAssignmentsController,
+    AccessReviewController,
+  ],
   providers: [RolesService, RoleAssignmentsService, AccessReviewService],
 })
 export class RolesModule {}

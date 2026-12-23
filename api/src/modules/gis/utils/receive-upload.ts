@@ -35,7 +35,11 @@ export async function receiveUpload(
       size += chunk.length;
       // The server-wide limit is the largest a GIS file may be: this upload's own limit is enforced here, as it streams in.
       if (size > maxBytes) {
-        stream.destroy(new PayloadTooLargeException(`The file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB`));
+        stream.destroy(
+          new PayloadTooLargeException(
+            `The file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB`,
+          ),
+        );
       }
     });
     await pipeline(stream, createWriteStream(path, { mode: 0o600 }));

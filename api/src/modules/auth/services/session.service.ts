@@ -102,21 +102,38 @@ const retryKey = (hash: Buffer): string => `mretry:${hash.toString('hex')}`;
  */
 function seal(token: string, issued: Issued): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', deriveKey(token, 'mobile-refresh-retry'), iv);
-  const body = Buffer.concat([cipher.update(JSON.stringify(issued)), cipher.final()]);
+  const cipher = createCipheriv(
+    'aes-256-gcm',
+    deriveKey(token, 'mobile-refresh-retry'),
+    iv,
+  );
+  const body = Buffer.concat([
+    cipher.update(JSON.stringify(issued)),
+    cipher.final(),
+  ]);
   return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64');
 }
 function unseal(token: string, sealed: string): Issued | null {
   try {
     const raw = Buffer.from(sealed, 'base64');
-    const decipher = createDecipheriv('aes-256-gcm', deriveKey(token, 'mobile-refresh-retry'), raw.subarray(0, 12));
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      deriveKey(token, 'mobile-refresh-retry'),
+      raw.subarray(0, 12),
+    );
     decipher.setAuthTag(raw.subarray(12, 28));
-    return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString()) as Issued;
+    return JSON.parse(
+      Buffer.concat([
+        decipher.update(raw.subarray(28)),
+        decipher.final(),
+      ]).toString(),
+    ) as Issued;
   } catch {
     return null;
   }
 }
-const secondsUntil = (at: number): number => Math.max(0, Math.floor((at - Date.now()) / 1000));
+const secondsUntil = (at: number): number =>
+  Math.max(0, Math.floor((at - Date.now()) / 1000));
 
 const isLive = (now: Date) =>
   and(
@@ -342,8 +359,15 @@ export class SessionService {
     const [row] = await this.db
       .select({ userId: sessions.userId, sessionId: sessions.sessionId })
       .from(sessions)
-      .where(and(eq(sessions.refreshHash, sha256(token)), eq(sessions.channel, 'WEB'), isNull(sessions.revokedAt)));
-    if (row) await this.end(row, 'REPLACED', client, 'SESSION_ENDED', 'SUCCESS');
+      .where(
+        and(
+          eq(sessions.refreshHash, sha256(token)),
+          eq(sessions.channel, 'WEB'),
+          isNull(sessions.revokedAt),
+        ),
+      );
+    if (row)
+      await this.end(row, 'REPLACED', client, 'SESSION_ENDED', 'SUCCESS');
   }
 
   /** After a change that ended every session of a user in the database (a password change, a deactivation): forget them here too. */
@@ -454,7 +478,11 @@ export class SessionService {
             client,
             'MOBILE_TOKEN_REFRESHED',
             'SUCCESS',
-            { userId: row.userId, sessionId: row.sessionId, detail: { retry: true } },
+            {
+              userId: row.userId,
+              sessionId: row.sessionId,
+              detail: { retry: true },
+            },
             tx,
           );
           return { refused: false as const, retry: true, row, issued };
@@ -486,12 +514,18 @@ export class SessionService {
         const issued: Issued = {
           deviceId,
           accessToken: randomBytes(32).toString('base64url'),
-          accessUntil: Date.now() + this.accessSeconds(row.absoluteAt.getTime()) * 1000,
+          accessUntil:
+            Date.now() + this.accessSeconds(row.absoluteAt.getTime()) * 1000,
           refreshToken: next,
           refreshUntil: rotated!.idleAt.getTime(),
         };
         // Kept before the commit, so a second request with the same token, waiting for this row's lock, finds it.
-        await this.redis.set(retryKey(hash), seal(token, issued), 'EX', REFRESH_RETRY_SECONDS);
+        await this.redis.set(
+          retryKey(hash),
+          seal(token, issued),
+          'EX',
+          REFRESH_RETRY_SECONDS,
+        );
         return { refused: false as const, retry: false, row, issued };
       },
     );
@@ -692,7 +726,11 @@ export class SessionService {
     session: { sessionId: string; userId: number },
   ): Promise<Current | undefined> {
     const { rows } = await tx.execute<
-      { fullName: string; photo: string | null; placeId: number | null } & Assignment
+      {
+        fullName: string;
+        photo: string | null;
+        placeId: number | null;
+      } & Assignment
     >(sql`
       SELECT u.full_name AS "fullName",
              CASE WHEN u.photo_key IS NOT NULL THEN (extract(epoch FROM u.photo_updated_at) * 1000)::bigint::text END AS photo,

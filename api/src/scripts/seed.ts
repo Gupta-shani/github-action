@@ -46,10 +46,7 @@ try {
   ).rowCount;
   if (!seeded) {
     await client.query(
-      readFileSync(
-        join(import.meta.dirname, './example_data.sql'),
-        'utf8',
-      ),
+      readFileSync(join(import.meta.dirname, './example_data.sql'), 'utf8'),
     );
     console.log('Example data added');
   }

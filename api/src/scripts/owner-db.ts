@@ -18,7 +18,8 @@ export function setting(key: string, meaning: string): string {
 
 function port(): number {
   const value = Number(setting('DB_PORT', 'the database port'));
-  if (!Number.isInteger(value) || value < 1 || value > 65_535) throw new Error('DB_PORT must be a port number (1-65535)');
+  if (!Number.isInteger(value) || value < 1 || value > 65_535)
+    throw new Error('DB_PORT must be a port number (1-65535)');
   return value;
 }
 
@@ -26,7 +27,9 @@ function port(): number {
  * The database as its owner (migrations create tables and grant rights). DB_OWNER_PASSWORD may be left empty: pg then
  * takes it from ~/.pgpass, which keeps the owner's password out of .env on a server. The API never reads these two.
  */
-export function ownerDb(database = setting('DB_NAME', 'the database name')): ClientConfig {
+export function ownerDb(
+  database = setting('DB_NAME', 'the database name'),
+): ClientConfig {
   return {
     host: setting('DB_HOST', 'the database server'),
     port: port(),

@@ -4,10 +4,12 @@ import { etagMatches, etagOf } from './etag.js';
 describe('etagMatches', () => {
   const etag = '"abc"';
   it('matches the tag, its weak form, a list holding it, and *', () => {
-    for (const header of ['"abc"', 'W/"abc"', '"x", W/"abc"', '"x","abc"', '*']) expect(etagMatches(header, etag)).toBe(true);
+    for (const header of ['"abc"', 'W/"abc"', '"x", W/"abc"', '"x","abc"', '*'])
+      expect(etagMatches(header, etag)).toBe(true);
   });
   it('does not match another tag, an empty header or none', () => {
-    for (const header of ['"abcd"', '"x", "y"', '', undefined]) expect(etagMatches(header, etag)).toBe(false);
+    for (const header of ['"abcd"', '"x", "y"', '', undefined])
+      expect(etagMatches(header, etag)).toBe(false);
   });
 });
 

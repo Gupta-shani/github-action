@@ -1,14 +1,33 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
-const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 /** An empty text field of the form means "none". */
-const emptyAsAbsent = ({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? undefined : typeof value === 'string' ? value.trim() : value);
+const emptyAsAbsent = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && value.trim() === ''
+    ? undefined
+    : typeof value === 'string'
+      ? value.trim()
+      : value;
 
 const HTTPS_URL = /^https:\/\/\S+$/;
 
 export class BasemapDto {
-  @Matches(/^[a-z][a-z0-9_]{1,40}$/, { message: 'code must be lower case letters, digits and underscore' })
+  @Matches(/^[a-z][a-z0-9_]{1,40}$/, {
+    message: 'code must be lower case letters, digits and underscore',
+  })
   code: string;
 
   @Transform(trimmed)

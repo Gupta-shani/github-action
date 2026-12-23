@@ -45,7 +45,8 @@ export class AccessService {
     resource: Record<string, unknown> = {},
     trustedNetwork = false,
   ): Promise<Decision> {
-    const { rows } = await tx.execute<DecisionRow>(sql`SELECT * FROM master.authorize(${mappingCode}, ${nodeCd}, ${JSON.stringify(resource)}::jsonb,
+    const { rows } =
+      await tx.execute<DecisionRow>(sql`SELECT * FROM master.authorize(${mappingCode}, ${nodeCd}, ${JSON.stringify(resource)}::jsonb,
                                           ${JSON.stringify({ trusted_network: trustedNetwork })}::jsonb)`);
     return toDecision(rows[0]);
   }
@@ -70,7 +71,12 @@ export class AccessService {
   }
 }
 
-type DecisionRow = { allowed: boolean | null; reason: string | null; policy_code: string | null; obligations: Record<string, unknown> | null };
+type DecisionRow = {
+  allowed: boolean | null;
+  reason: string | null;
+  policy_code: string | null;
+  obligations: Record<string, unknown> | null;
+};
 
 /** Anything but an explicit allow is a refusal. */
 const toDecision = (row: DecisionRow | undefined): Decision => ({

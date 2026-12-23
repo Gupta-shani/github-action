@@ -34,15 +34,22 @@ export function lineageWithoutNumbers(lineage: PlotLineage): PlotLineage {
   const ref = <T extends PlotRef>(plot: T): T => ({ ...plot, plotNo: null });
   return {
     subPlotOf: lineage.subPlotOf && ref(lineage.subPlotOf),
-    dividedInto: lineage.dividedInto.map((divide) => ({ ...divide, parts: divide.parts.map(ref) })),
-    joinedFrom: lineage.joinedFrom && { ...lineage.joinedFrom, plots: lineage.joinedFrom.plots.map(ref) },
+    dividedInto: lineage.dividedInto.map((divide) => ({
+      ...divide,
+      parts: divide.parts.map(ref),
+    })),
+    joinedFrom: lineage.joinedFrom && {
+      ...lineage.joinedFrom,
+      plots: lineage.joinedFrom.plots.map(ref),
+    },
     joinedInto: lineage.joinedInto && ref(lineage.joinedInto),
   };
 }
 
 /** The imported table of a layer; the id is a number from the database. */
 const fileTable = (layerId: number) => {
-  if (!Number.isSafeInteger(layerId) || layerId <= 0) throw new BadRequestException('No such layer');
+  if (!Number.isSafeInteger(layerId) || layerId <= 0)
+    throw new BadRequestException('No such layer');
   return sql.raw(`gis.f_${layerId}`);
 };
 
@@ -59,7 +66,11 @@ const numberOf = (layerId: number, featureId: string) =>
          LEFT JOIN ${fileTable(layerId)} y ON y.feature_id = ${sql.raw(featureId)})`;
 
 /** Where a plot came from (cut from, joined from) and what became of it (divided, joined away). */
-export async function plotLineage(tx: Pick<Tx, 'execute'>, layerId: number, featureId: number): Promise<PlotLineage> {
+export async function plotLineage(
+  tx: Pick<Tx, 'execute'>,
+  layerId: number,
+  featureId: number,
+): Promise<PlotLineage> {
   const { rows } = await tx.execute<PlotLineage & Record<string, unknown>>(sql`
     SELECT
       (SELECT json_build_object('featureId', fs.parent_feature_id::float8, 'plotNo', ${numberOf(layerId, 'fs.parent_feature_id')}, ${made('o')})
@@ -79,5 +90,10 @@ export async function plotLineage(tx: Pick<Tx, 'execute'>, layerId: number, feat
       FROM (SELECT 1) one
       LEFT JOIN survey.feature_state fs ON fs.layer_id = ${layerId} AND fs.feature_id = ${featureId}`);
   const row = rows[0]!;
-  return { subPlotOf: row.subPlotOf, dividedInto: row.dividedInto, joinedFrom: row.joinedFrom, joinedInto: row.joinedInto };
+  return {
+    subPlotOf: row.subPlotOf,
+    dividedInto: row.dividedInto,
+    joinedFrom: row.joinedFrom,
+    joinedInto: row.joinedInto,
+  };
 }

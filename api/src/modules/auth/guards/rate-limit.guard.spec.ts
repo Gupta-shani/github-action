@@ -26,7 +26,13 @@ class FakeRedis {
   multi() {
     const steps: (() => Promise<unknown>)[] = [];
     const chain = {
-      set: (key: string, value: number, ex: 'EX', seconds: number, nx: 'NX') => {
+      set: (
+        key: string,
+        value: number,
+        ex: 'EX',
+        seconds: number,
+        nx: 'NX',
+      ) => {
         steps.push(() => this.set(key, value, ex, seconds, nx));
         return chain;
       },

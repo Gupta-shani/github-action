@@ -24,7 +24,9 @@ export function clientInfo(request: FastifyRequest): ClientInfo {
     userAgent: request.headers['user-agent']?.slice(0, 512),
     forwardedFor: request.headers['x-forwarded-for']?.toString().slice(0, 512),
     via: request.headers.via?.slice(0, 512),
-    screen: [request.headers['x-screen']].find((s): s is string => typeof s === 'string' && SCREEN.test(s)),
+    screen: [request.headers['x-screen']].find(
+      (s): s is string => typeof s === 'string' && SCREEN.test(s),
+    ),
   };
 }
 
@@ -40,5 +42,10 @@ export const Client = createParamDecorator(
  * a trusted proxy's doing, so it still refuses.
  */
 export function isLocalClient(client: ClientInfo): boolean {
-  return !client.via && (client.ip === '127.0.0.1' || client.ip === '::1' || client.ip === '::ffff:127.0.0.1');
+  return (
+    !client.via &&
+    (client.ip === '127.0.0.1' ||
+      client.ip === '::1' ||
+      client.ip === '::ffff:127.0.0.1')
+  );
 }

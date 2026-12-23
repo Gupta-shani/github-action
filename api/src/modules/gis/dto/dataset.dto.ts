@@ -1,9 +1,26 @@
 import { Transform, Type } from 'class-transformer';
 import { ListQuery } from '../../users/list-page.js';
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { EXPORT_FORMATS, type ExportFormat } from '../services/export.service.js';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import {
+  EXPORT_FORMATS,
+  type ExportFormat,
+} from '../services/export.service.js';
 
-const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 /** What describes a GIS file. The same fields arrive as form fields with an upload and as JSON with an edit. */
 export class DatasetDto {
@@ -19,7 +36,11 @@ export class DatasetDto {
   @MaxLength(2000)
   description?: string;
 
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' && /^\d{1,10}$/.test(value) ? Number(value) : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && /^\d{1,10}$/.test(value)
+      ? Number(value)
+      : value,
+  )
   @IsInt()
   @Min(1)
   @Max(2_147_483_647)

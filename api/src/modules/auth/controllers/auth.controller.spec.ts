@@ -8,19 +8,30 @@ const client = { requestId: 'r1' } as ClientInfo;
 
 function setUp(result: object, cookies: Record<string, string>) {
   const auth = { login: vi.fn(async () => result) };
-  const sessions = { endReplaced: vi.fn(async () => undefined), ended: vi.fn(async () => new Set<string>()) };
+  const sessions = {
+    endReplaced: vi.fn(async () => undefined),
+    ended: vi.fn(async () => new Set<string>()),
+  };
   const res = { setCookie: vi.fn(), clearCookie: vi.fn() };
   const req = { headers: {}, cookies } as unknown as FastifyRequest;
   const controller = new AuthController(auth as never, sessions as never);
-  const login = () => controller.login({} as never, client, req, res as unknown as FastifyReply);
+  const login = () =>
+    controller.login({} as never, client, req, res as unknown as FastifyReply);
   return { sessions, res, login };
 }
 
 describe('AuthController sign-in', () => {
   it("ends the session the tab's cookie held before, and sets the new one", async () => {
-    const { sessions, res, login } = setUp({ status: 'OK', sessionToken: 'new' }, { [SESSION_COOKIE]: 'old' });
+    const { sessions, res, login } = setUp(
+      { status: 'OK', sessionToken: 'new' },
+      { [SESSION_COOKIE]: 'old' },
+    );
     await expect(login()).resolves.toEqual({ status: 'OK' });
-    expect(res.setCookie).toHaveBeenCalledWith(SESSION_COOKIE, 'new', expect.anything());
+    expect(res.setCookie).toHaveBeenCalledWith(
+      SESSION_COOKIE,
+      'new',
+      expect.anything(),
+    );
     expect(sessions.endReplaced).toHaveBeenCalledWith('old', client);
   });
 
@@ -28,7 +39,10 @@ describe('AuthController sign-in', () => {
     const first = setUp({ status: 'OK', sessionToken: 'new' }, {});
     await first.login();
     expect(first.sessions.endReplaced).not.toHaveBeenCalled();
-    const choosing = setUp({ status: 'SELECT', selectionToken: 's', assignments: [] }, { [SESSION_COOKIE]: 'old' });
+    const choosing = setUp(
+      { status: 'SELECT', selectionToken: 's', assignments: [] },
+      { [SESSION_COOKIE]: 'old' },
+    );
     await choosing.login();
     expect(choosing.sessions.endReplaced).not.toHaveBeenCalled();
   });

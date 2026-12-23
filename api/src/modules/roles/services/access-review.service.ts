@@ -8,11 +8,7 @@ import {
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
 import { PLACES, iso } from '../../auth/utils/assignment.js';
 import type { AccessReviewQuery } from '../dto/role-assignment.dto.js';
-import {
-  type Page,
-  matches,
-  paged,
-} from '../../users/list-page.js';
+import { type Page, matches, paged } from '../../users/list-page.js';
 
 const places = sql.raw(PLACES);
 /** Access not used for this many days is called unused (the screen says the same). */
@@ -47,14 +43,10 @@ export class AccessReviewService {
     client: ClientInfo,
     q: AccessReviewQuery,
   ): Promise<Page<Reviewed>> {
-    return this.admin.run(
-      actor,
-      client,
-      'access_review.VIEW',
-      (tx) =>
-        paged<Reviewed>(
-          tx,
-          sql`
+    return this.admin.run(actor, client, 'access_review.VIEW', (tx) =>
+      paged<Reviewed>(
+        tx,
+        sql`
         SELECT u.user_id::int AS "userId", u.full_name AS "userName", u.username,
                (SELECT array_agg(r.role_name ORDER BY r.role_name) FROM master.role_assignments o
                   JOIN master.roles r ON r.role_id = o.role_id
@@ -62,7 +54,7 @@ export class AccessReviewService {
                ${places} AS places,
                ${iso(sql`(SELECT min(lower(o.valid_during)) FROM master.role_assignments o WHERE o.user_id = u.user_id AND o.valid_during @> now())`)} AS since,
                ${iso(sql`(SELECT c.last_login_at FROM auth.credentials c WHERE c.user_id = u.user_id)`)} AS "lastSignIn"`,
-          sql`
+        sql`
           FROM (SELECT DISTINCT user_id FROM master.role_assignments WHERE valid_during @> now()) ra
           JOIN auth.users u ON u.user_id = ra.user_id AND u.status = 'ACTIVE'
          WHERE ${coversUser(sql`u.user_id`)}
@@ -74,9 +66,9 @@ export class AccessReviewService {
              sql`(SELECT string_agg(r.role_name, ' ') FROM master.role_assignments o JOIN master.roles r ON r.role_id = o.role_id
                    WHERE o.user_id = u.user_id AND o.valid_during @> now())`,
            )}`,
-          sql`u.user_id DESC`,
-          q,
-        ),
+        sql`u.user_id DESC`,
+        q,
+      ),
     );
   }
 
@@ -86,20 +78,16 @@ export class AccessReviewService {
     client: ClientInfo,
     userId: number,
   ): Promise<Effective[]> {
-    return this.admin.run(
-      actor,
-      client,
-      'access_review.VIEW',
-      async (tx) => {
-        // The area first: a user outside it is refused the same way whether or not they exist.
-        await this.admin.assertCoversUser(tx, userId);
-        const { rows: found } = await tx.execute(
-          sql`SELECT 1 FROM auth.users WHERE user_id = ${userId}`,
-        );
-        if (!found[0]) {
-          throw new NotFoundException('User not found');
-        }
-        const { rows } = await tx.execute<Effective>(sql`
+    return this.admin.run(actor, client, 'access_review.VIEW', async (tx) => {
+      // The area first: a user outside it is refused the same way whether or not they exist.
+      await this.admin.assertCoversUser(tx, userId);
+      const { rows: found } = await tx.execute(
+        sql`SELECT 1 FROM auth.users WHERE user_id = ${userId}`,
+      );
+      if (!found[0]) {
+        throw new NotFoundException('User not found');
+      }
+      const { rows } = await tx.execute<Effective>(sql`
         SELECT re.resource_name AS resource, array_agg(DISTINCT a.action_name ORDER BY a.action_name) AS actions
           FROM master.role_assignments ra
           JOIN master.roles r ON r.role_id = ra.role_id AND r.is_active
@@ -109,8 +97,7 @@ export class AccessReviewService {
           JOIN master.actions a ON a.action_id = m.action_id AND a.is_active
          WHERE ra.user_id = ${userId} AND ra.valid_during @> now()
          GROUP BY re.resource_code, re.resource_name ORDER BY re.resource_name`);
-        return rows;
-      },
-    );
+      return rows;
+    });
   }
 }

@@ -20,12 +20,17 @@ export class StorageService {
   async put(key: string, filePath: string, size: number): Promise<void> {
     const response = await fetch(this.url(key), {
       method: 'PUT',
-      headers: { 'content-type': 'application/octet-stream', 'content-length': String(size) },
+      headers: {
+        'content-type': 'application/octet-stream',
+        'content-length': String(size),
+      },
       body: Readable.toWeb(createReadStream(filePath)) as unknown as BodyInit,
       duplex: 'half',
     } as RequestInit).catch(() => null);
     if (!response?.ok) {
-      throw new ServiceUnavailableException('The file store is not available. Try again in a moment');
+      throw new ServiceUnavailableException(
+        'The file store is not available. Try again in a moment',
+      );
     }
     await response.body?.cancel();
   }
@@ -34,13 +39,18 @@ export class StorageService {
   async get(key: string): Promise<Readable> {
     const response = await fetch(this.url(key)).catch(() => null);
     if (!response?.ok || !response.body) {
-      throw new ServiceUnavailableException('The file store is not available. Try again in a moment');
+      throw new ServiceUnavailableException(
+        'The file store is not available. Try again in a moment',
+      );
     }
     return Readable.fromWeb(response.body as never);
   }
 
   async download(key: string, toPath: string): Promise<void> {
-    await pipeline(await this.get(key), createWriteStream(toPath, { mode: 0o600 }));
+    await pipeline(
+      await this.get(key),
+      createWriteStream(toPath, { mode: 0o600 }),
+    );
   }
 
   /** Removing a file that is already gone is not an error. */

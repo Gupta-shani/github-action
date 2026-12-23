@@ -33,7 +33,11 @@ export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('actions')
-  actions(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query() query: ListQuery) {
+  actions(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query() query: ListQuery,
+  ) {
     return this.catalog.actions(user, client, query);
   }
 
@@ -78,7 +82,10 @@ export class CatalogController {
 
   /** Every resource by name, for the resources screen's filter. */
   @Get('resources/choices')
-  resourceChoices(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo) {
+  resourceChoices(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+  ) {
     return this.catalog.resourceChoices(user, client);
   }
 
@@ -123,7 +130,10 @@ export class CatalogController {
 
   /** Every resource and every active action, for the permissions screen's filter and form. */
   @Get('permissions/choices')
-  permissionChoices(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo) {
+  permissionChoices(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+  ) {
     return this.catalog.permissionChoices(user, client);
   }
 

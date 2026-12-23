@@ -52,7 +52,9 @@ export class HealthController {
     const results = await Promise.allSettled(
       Object.values(parts).map((part) => within(part(), PART_TIMEOUT_MS)),
     );
-    const down = Object.keys(parts).filter((_, index) => results[index]!.status === 'rejected');
+    const down = Object.keys(parts).filter(
+      (_, index) => results[index]!.status === 'rejected',
+    );
     if (down.length > 0) {
       this.logger.warn(`Health check failed: ${down.join(', ')} not answering`);
       throw new ServiceUnavailableException();
@@ -63,7 +65,9 @@ export class HealthController {
 
 /** A GET that must answer 2xx. */
 async function answers(url: string): Promise<void> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(PART_TIMEOUT_MS) });
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(PART_TIMEOUT_MS),
+  });
   await response.body?.cancel();
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
 }

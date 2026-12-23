@@ -21,7 +21,25 @@ import { SurveyedPlotsService } from './services/surveyed-plots.service.js';
 /** Surveys: the one form, submissions with old/new values and shape, photos, review per scheme, reports, and survey.log. */
 @Module({
   imports: [AuthModule, GisModule],
-  controllers: [MapChangesController, SurveyFormController, SubmissionsController, PhotosController, ReviewModesController, ReviewersController, SurveyReportsController],
-  providers: [MapChangesService, PhotoSweeper, SurveyFormService, SubmissionsService, PhotosService, ReviewModeService, ReviewersService, SurveyReportsService, SurveyedPlotsService],
+  controllers: [
+    MapChangesController,
+    SurveyFormController,
+    SubmissionsController,
+    PhotosController,
+    ReviewModesController,
+    ReviewersController,
+    SurveyReportsController,
+  ],
+  providers: [
+    MapChangesService,
+    PhotoSweeper,
+    SurveyFormService,
+    SubmissionsService,
+    PhotosService,
+    ReviewModeService,
+    ReviewersService,
+    SurveyReportsService,
+    SurveyedPlotsService,
+  ],
 })
 export class SurveyModule {}

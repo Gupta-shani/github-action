@@ -206,7 +206,10 @@ export class UsersService {
   }
 
   /** Inside the transaction, after the permission check: nobody who may not manage users learns whether a user exists or what the password rules say. */
-  private async checkedHash(username: string, password: string): Promise<string> {
+  private async checkedHash(
+    username: string,
+    password: string,
+  ): Promise<string> {
     const refusal = passwordViolation(username, null, password);
     if (refusal) {
       throw new BadRequestException(refusal);

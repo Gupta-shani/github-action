@@ -15,8 +15,16 @@ const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
  */
 export const csvCell = (value: unknown): string => {
   if (value === null || value === undefined) return '';
-  let text = typeof value === 'object' ? JSON.stringify(value) : String(value as string | number | boolean | bigint);
-  if (typeof value === 'string' && FORMULA.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
+  let text =
+    typeof value === 'object'
+      ? JSON.stringify(value)
+      : String(value as string | number | boolean | bigint);
+  if (
+    typeof value === 'string' &&
+    FORMULA.test(text) &&
+    !PLAIN_NUMBER.test(text)
+  )
+    text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
@@ -32,7 +40,9 @@ export const CSV_MAX_ROWS = 200_000;
  */
 export function exportSize(count: number, max = CSV_MAX_ROWS): void {
   if (count > max) {
-    throw new BadRequestException(`More than ${max.toLocaleString('en-IN')} rows: narrow the filters (zone, scheme, file or dates) and download again`);
+    throw new BadRequestException(
+      `More than ${max.toLocaleString('en-IN')} rows: narrow the filters (zone, scheme, file or dates) and download again`,
+    );
   }
 }
 
@@ -40,11 +50,16 @@ export function exportSize(count: number, max = CSV_MAX_ROWS): void {
 const BATCH = 2000;
 
 /** The rows of each query in turn, read through a cursor in batches of BATCH rows, so memory stays flat whatever the size. */
-export async function* cursorRows(tx: Tx, queries: SQL[]): AsyncGenerator<Record<string, unknown>[]> {
+export async function* cursorRows(
+  tx: Tx,
+  queries: SQL[],
+): AsyncGenerator<Record<string, unknown>[]> {
   for (const query of queries) {
     await tx.execute(sql`DECLARE csv_rows NO SCROLL CURSOR FOR ${query}`);
     for (;;) {
-      const { rows } = await tx.execute<Record<string, unknown>>(sql.raw(`FETCH ${BATCH} FROM csv_rows`));
+      const { rows } = await tx.execute<Record<string, unknown>>(
+        sql.raw(`FETCH ${BATCH} FROM csv_rows`),
+      );
       if (rows.length === 0) break;
       yield rows;
     }
@@ -64,7 +79,10 @@ export interface CsvPlan<T> {
  * runs first inside the transaction: its checks (permissions, size) refuse with an error answer before anything is sent.
  * Then each query is read through a cursor in batches of BATCH rows. A download the browser gave up stops the reading.
  */
-export function streamCsv<T>(run: (work: (tx: Tx) => Promise<void>) => Promise<unknown>, prepare: (tx: Tx) => Promise<CsvPlan<T>>): Promise<Readable> {
+export function streamCsv<T>(
+  run: (work: (tx: Tx) => Promise<void>) => Promise<unknown>,
+  prepare: (tx: Tx) => Promise<CsvPlan<T>>,
+): Promise<Readable> {
   return new Promise((resolve, reject) => {
     const out = new PassThrough();
     let started = false;
@@ -75,13 +93,18 @@ export function streamCsv<T>(run: (work: (tx: Tx) => Promise<void>) => Promise<u
       out.write(`\uFEFF${csvLine(plan.header)}`);
       for await (const rows of cursorRows(tx, plan.queries)) {
         if (out.destroyed) return;
-        if (!out.write(rows.map((row) => `\r\n${csvLine(plan.cells(row as T))}`).join(''))) {
+        if (
+          !out.write(
+            rows.map((row) => `\r\n${csvLine(plan.cells(row as T))}`).join(''),
+          )
+        ) {
           await Promise.race([once(out, 'drain'), once(out, 'close')]);
         }
       }
     }).then(
       () => out.end(),
-      (error: unknown) => (started ? out.destroy(error as Error) : reject(error)),
+      (error: unknown) =>
+        started ? out.destroy(error as Error) : reject(error),
     );
   });
 }

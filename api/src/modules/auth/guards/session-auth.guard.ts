@@ -16,7 +16,11 @@ import type { Redis } from 'ioredis';
 import { REDIS } from '../../../redis/redis.module.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import { SessionService } from '../services/session.service.js';
-import { CSRF_HEADER, sessionToken, TAB_HEADER } from '../utils/session-cookie.js';
+import {
+  CSRF_HEADER,
+  sessionToken,
+  TAB_HEADER,
+} from '../utils/session-cookie.js';
 
 export type AuthenticatedRequest = FastifyRequest & {
   user: { userId: number; sessionId: string };
@@ -74,8 +78,14 @@ export class SessionAuthGuard implements CanActivate {
         return this.refuse(context, authorization);
       }
       request.user = session;
-      if (WEB_ONLY_ROUTES.test(request.routeOptions?.url ?? request.url.split('?')[0]!)) {
-        throw new ForbiddenException('Administration is available on the web portal only, not in the mobile app');
+      if (
+        WEB_ONLY_ROUTES.test(
+          request.routeOptions?.url ?? request.url.split('?')[0]!,
+        )
+      ) {
+        throw new ForbiddenException(
+          'Administration is available on the web portal only, not in the mobile app',
+        );
       }
       return true;
     }
@@ -107,7 +117,10 @@ export class SessionAuthGuard implements CanActivate {
    * 401 for a token no live session owns, counted per address (same atomic pattern as ApiThrottleGuard, with a
    * HyperLogLog so only different tokens count): an address trying many is answered 429 until its minute is over.
    */
-  private async refuse(context: ExecutionContext, token: string): Promise<never> {
+  private async refuse(
+    context: ExecutionContext,
+    token: string,
+  ): Promise<never> {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const key = `authfail:${request.ip}`;
     const replies = await this.redis
@@ -122,7 +135,10 @@ export class SessionAuthGuard implements CanActivate {
         .switchToHttp()
         .getResponse<FastifyReply>()
         .header('Retry-After', Math.max(1, Number(replies?.[3]?.[1] ?? 60)));
-      throw new HttpException('Too many requests. Wait a moment and try again.', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        'Too many requests. Wait a moment and try again.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     throw new UnauthorizedException();
   }

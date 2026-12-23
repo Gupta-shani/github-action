@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { Tx } from '../auth/services/auth-audit.service.js';
 import { foundIds } from './search.js';
 
-const txOf = (count: number) => ({ execute: async () => ({ rows: Array.from({ length: count }, (_, id) => ({ id })) }) }) as unknown as Tx;
+const txOf = (count: number) =>
+  ({
+    execute: async () => ({
+      rows: Array.from({ length: count }, (_, id) => ({ id })),
+    }),
+  }) as unknown as Tx;
 
 describe('foundIds threshold', () => {
   it('returns the ids when fewer than `most` rows match', async () => {

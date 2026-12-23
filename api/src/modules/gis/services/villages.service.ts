@@ -14,7 +14,12 @@ import { sql } from 'drizzle-orm';
 import type { Actor } from '../../auth/services/admin-transaction.service.js';
 import type { Tx } from '../../auth/services/auth-audit.service.js';
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
-import { type ListQuery, type Page, matches, paged } from '../../users/list-page.js';
+import {
+  type ListQuery,
+  type Page,
+  matches,
+  paged,
+} from '../../users/list-page.js';
 import type { Env } from '../../../config/env.js';
 import { DatasetsService } from './datasets.service.js';
 import { GdalService } from './gdal.service.js';
@@ -95,7 +100,11 @@ export class VillagesService {
 
   /** Every village, for the Villages screen. */
   /** One page of the villages, newest first; the words are looked for in the number, name, tehsil, description and file name. */
-  list(actor: Actor, client: ClientInfo, q: ListQuery): Promise<Page<Record<string, unknown>>> {
+  list(
+    actor: Actor,
+    client: ClientInfo,
+    q: ListQuery,
+  ): Promise<Page<Record<string, unknown>>> {
     return this.access.forAdmin(actor, client, 'gis_village.VIEW', (tx) =>
       paged(
         tx,
@@ -178,7 +187,15 @@ export class VillagesService {
                   ${file.sha256}, ${actor.userId}, ${actor.userId})
           RETURNING village_id::int AS id`);
           const id = rows[0]!.id;
-          const own = await this.addOwnFile(tx, actor, client, id, fields.name, upload, (stored) => (key = stored));
+          const own = await this.addOwnFile(
+            tx,
+            actor,
+            client,
+            id,
+            fields.name,
+            upload,
+            (stored) => (key = stored),
+          );
           await this.event(tx, actor, client, 'VILLAGE_CREATED', {
             villageId: id,
             tehsilCode: fields.tehsilCode,
@@ -221,7 +238,15 @@ export class VillagesService {
           let own: { id: number; importId: number } | null = null;
           if (upload) {
             retired = await this.retireOwnFile(tx, actor, id, 'replaced');
-            own = await this.addOwnFile(tx, actor, client, id, fields.name, upload, (stored) => (key = stored));
+            own = await this.addOwnFile(
+              tx,
+              actor,
+              client,
+              id,
+              fields.name,
+              upload,
+              (stored) => (key = stored),
+            );
           }
           await tx.execute(sql`
           UPDATE gis.villages
@@ -233,12 +258,19 @@ export class VillagesService {
                      : sql``
                  }
            WHERE village_id = ${id}`);
-          if (!upload && fields.name !== before.name) await this.renameOwnFile(tx, actor, id, before.name, fields.name);
+          if (!upload && fields.name !== before.name)
+            await this.renameOwnFile(tx, actor, id, before.name, fields.name);
           await this.event(tx, actor, client, 'VILLAGE_UPDATED', {
             villageId: id,
             from: { tehsilCode: before.tehsilCode, name: before.name },
             to: { tehsilCode: fields.tehsilCode, name: fields.name },
-            ...(upload ? { ...this.fileDetail(upload), fileId: own!.id, replacedFileId: retired } : {}),
+            ...(upload
+              ? {
+                  ...this.fileDetail(upload),
+                  fileId: own!.id,
+                  replacedFileId: retired,
+                }
+              : {}),
           });
           return { retired, own };
         })
@@ -246,8 +278,14 @@ export class VillagesService {
           if (key) await this.storage.remove(key);
           throw error;
         });
-      if (changed.own) await this.datasets.handOver(changed.own.id, changed.own.importId, file!);
-      if (changed.retired !== null) await this.imports.enqueuePurge(changed.retired);
+      if (changed.own)
+        await this.datasets.handOver(
+          changed.own.id,
+          changed.own.importId,
+          file!,
+        );
+      if (changed.retired !== null)
+        await this.imports.enqueuePurge(changed.retired);
     } finally {
       if (file) await rm(file.dir, { recursive: true, force: true });
     }
@@ -300,15 +338,22 @@ export class VillagesService {
    * SHA-256): the stored original is copied and imported as the village's file. The caller must be allowed to see that
    * GIS file. Refused when the village already has its file or no such GIS file exists.
    */
-  async restore(actor: Actor, client: ClientInfo, id: number): Promise<{ fileId: number }> {
+  async restore(
+    actor: Actor,
+    client: ClientInfo,
+    id: number,
+  ): Promise<{ fileId: number }> {
     let key = '';
     const restored = await this.access
       .forAdmin(actor, client, 'gis_village.UPDATE', async (tx) => {
         const village = await this.locked(tx, id);
         const { rows: own } = await tx.execute(sql`
           SELECT 1 FROM gis.datasets WHERE scheme_cd = -${id}::int AND status <> 'DELETED' AND source_format IS DISTINCT FROM 'SURVEY'`);
-        if (own[0]) throw new ConflictException('This village already has its file');
-        const { rows: sources } = await tx.execute<DatasetRow & { importId: number } & Record<string, unknown>>(sql`
+        if (own[0])
+          throw new ConflictException('This village already has its file');
+        const { rows: sources } = await tx.execute<
+          DatasetRow & { importId: number } & Record<string, unknown>
+        >(sql`
           SELECT ${DATASET_COLUMNS}, i.import_id::int AS "importId"
             FROM gis.villages v
             JOIN gis.imports i ON i.file_sha256 = v.file_sha256 AND i.status = 'DONE'
@@ -317,17 +362,31 @@ export class VillagesService {
            ORDER BY i.import_id DESC LIMIT 1`);
         const source = sources[0];
         if (!source) {
-          throw new NotFoundException('No GIS file has the same bytes as this village\'s file. Upload the file with Edit');
+          throw new NotFoundException(
+            "No GIS file has the same bytes as this village's file. Upload the file with Edit",
+          );
         }
-        const decision = await this.access.decide(tx, client, 'gis_file.VIEW', source);
+        const decision = await this.access.decide(
+          tx,
+          client,
+          'gis_file.VIEW',
+          source,
+        );
         if (!decision.allowed) {
-          throw new NotFoundException('No GIS file has the same bytes as this village\'s file. Upload the file with Edit');
+          throw new NotFoundException(
+            "No GIS file has the same bytes as this village's file. Upload the file with Edit",
+          );
         }
         const file = await this.datasets.addCopy(
           tx,
           actor,
           client,
-          { name: village.name, description: null, nodeCd: -id, villageIds: [id] },
+          {
+            name: village.name,
+            description: null,
+            nodeCd: -id,
+            villageIds: [id],
+          },
           source.importId,
           (stored) => (key = stored),
         );
@@ -373,25 +432,38 @@ export class VillagesService {
    * Takes the village's current file off the map (its features and original are purged after the commit: the caller
    * queues that with the id returned). Refused while it is still being imported or when its plots have surveys.
    */
-  private async retireOwnFile(tx: Tx, actor: Actor, villageId: number, how: 'replaced' | 'deleted'): Promise<number | null> {
+  private async retireOwnFile(
+    tx: Tx,
+    actor: Actor,
+    villageId: number,
+    how: 'replaced' | 'deleted',
+  ): Promise<number | null> {
     const { rows } = await tx.execute<{ id: number; status: string }>(sql`
       SELECT dataset_id::int AS id, status FROM gis.datasets
        WHERE scheme_cd = -${villageId}::int AND status <> 'DELETED' AND source_format IS DISTINCT FROM 'SURVEY' FOR UPDATE`);
     const own = rows[0];
     if (!own) return null;
     if (own.status === 'PROCESSING') {
-      throw new ConflictException('The village file is still being processed. Wait until it has finished');
+      throw new ConflictException(
+        'The village file is still being processed. Wait until it has finished',
+      );
     }
     await this.requireNoSurveys(tx, villageId, how);
     await tx.execute(sql`
       UPDATE gis.datasets SET status = 'DELETED', deleted_by = ${actor.userId}, deleted_at = now(), updated_by = ${actor.userId}, updated_at = now()
        WHERE dataset_id = ${own.id}`);
-    await tx.execute(sql`UPDATE gis.layers SET is_live = FALSE WHERE dataset_id = ${own.id} AND is_live`);
+    await tx.execute(
+      sql`UPDATE gis.layers SET is_live = FALSE WHERE dataset_id = ${own.id} AND is_live`,
+    );
     return own.id;
   }
 
   /** Surveys of the village's plots keep its file: their history must stay on the map. */
-  private async requireNoSurveys(tx: Tx, villageId: number, how: 'replaced' | 'deleted'): Promise<void> {
+  private async requireNoSurveys(
+    tx: Tx,
+    villageId: number,
+    how: 'replaced' | 'deleted',
+  ): Promise<void> {
     const { rows } = await tx.execute<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM survey.submissions WHERE scheme_cd = -${villageId}::int`);
     const n = rows[0]!.n;
@@ -403,7 +475,13 @@ export class VillagesService {
   }
 
   /** The village's file is named after the village (and its only layer after the file). */
-  private async renameOwnFile(tx: Tx, actor: Actor, villageId: number, from: string, to: string): Promise<void> {
+  private async renameOwnFile(
+    tx: Tx,
+    actor: Actor,
+    villageId: number,
+    from: string,
+    to: string,
+  ): Promise<void> {
     const { rows } = await tx.execute<{ id: number }>(sql`
       UPDATE gis.datasets SET name = ${to}, updated_by = ${actor.userId}, updated_at = now()
        WHERE scheme_cd = -${villageId}::int AND status <> 'DELETED' AND source_format IS DISTINCT FROM 'SURVEY'
@@ -471,7 +549,9 @@ export class VillagesService {
         },
         [],
       );
-      if (sources.reduce((sum, source) => sum + source.info.featureCount, 0) === 0) {
+      if (
+        sources.reduce((sum, source) => sum + source.info.featureCount, 0) === 0
+      ) {
         throw new BadRequestException('The file holds no features');
       }
       return { checked, file };

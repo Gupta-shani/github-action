@@ -18,8 +18,24 @@ import { VillagesService } from './services/villages.service.js';
 /** GIS files and the map: upload and background import, layers and styles, vector tiles, attribute table, export, basemaps, villages. */
 @Module({
   imports: [AuthModule],
-  controllers: [DatasetsController, LayersController, BasemapsController, DownloadsController, VillagesController],
-  providers: [GisAccess, DatasetsService, LayersService, ExportService, ImportService, GdalService, StorageService, BasemapsService, VillagesService],
+  controllers: [
+    DatasetsController,
+    LayersController,
+    BasemapsController,
+    DownloadsController,
+    VillagesController,
+  ],
+  providers: [
+    GisAccess,
+    DatasetsService,
+    LayersService,
+    ExportService,
+    ImportService,
+    GdalService,
+    StorageService,
+    BasemapsService,
+    VillagesService,
+  ],
   exports: [GisAccess, LayersService, StorageService],
 })
 export class GisModule {}

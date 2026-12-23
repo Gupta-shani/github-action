@@ -87,24 +87,19 @@ export class DataAssignmentsService {
     client: ClientInfo,
     q: DataAssignmentQuery,
   ): Promise<Page<DataAssignment>> {
-    return this.admin.run(
-      actor,
-      client,
-      'data_assignment.VIEW',
-      async (tx) => {
-        const from = await this.inForce(tx, q);
-        if (!from) {
-          return { rows: [], total: 0 };
-        }
-        return paged<DataAssignment>(
-          tx,
-          sql`SELECT a.id, a."userId", a."userName", a.username, a."nodeCd", a.level, a.path, a.roles`,
-          from,
-          ORDER,
-          q,
-        );
-      },
-    );
+    return this.admin.run(actor, client, 'data_assignment.VIEW', async (tx) => {
+      const from = await this.inForce(tx, q);
+      if (!from) {
+        return { rows: [], total: 0 };
+      }
+      return paged<DataAssignment>(
+        tx,
+        sql`SELECT a.id, a."userId", a."userName", a.username, a."nodeCd", a.level, a.path, a.roles`,
+        from,
+        ORDER,
+        q,
+      );
+    });
   }
 
   /**
@@ -127,10 +122,16 @@ export class DataAssignmentsService {
             )
           : { rows: [{ n: 0 }] };
         exportSize(counted[0]!.n);
-        await this.admin.record(tx, actor, client, 'DATA_ASSIGNMENTS_EXPORTED', {
-          rows: counted[0]!.n,
-          filters: { node: q.node, q: q.q },
-        });
+        await this.admin.record(
+          tx,
+          actor,
+          client,
+          'DATA_ASSIGNMENTS_EXPORTED',
+          {
+            rows: counted[0]!.n,
+            filters: { node: q.node, q: q.q },
+          },
+        );
         return {
           header: ['S.No.', 'User', 'Username', 'Assigned role', 'Location'],
           queries: from
@@ -144,7 +145,9 @@ export class DataAssignmentsService {
             row.userName,
             row.username,
             row.roles.join(', ') || 'No role yet',
-            row.path.length > 0 ? row.path.join(' › ') : `Node ${row.nodeCd}, no longer in the hierarchy`,
+            row.path.length > 0
+              ? row.path.join(' › ')
+              : `Node ${row.nodeCd}, no longer in the hierarchy`,
           ],
         };
       },
@@ -182,38 +185,33 @@ export class DataAssignmentsService {
 
   /** What the form offers: the users who can be assigned and the places. */
   options(actor: Actor, client: ClientInfo): Promise<Options> {
-    return this.admin.run(
-      actor,
-      client,
-      'data_assignment.VIEW',
-      async (tx) => {
-        const users = await tx.execute<Options['users'][number]>(sql`
+    return this.admin.run(actor, client, 'data_assignment.VIEW', async (tx) => {
+      const users = await tx.execute<Options['users'][number]>(sql`
           SELECT user_id::int AS id, full_name AS name, username FROM auth.users
            WHERE status = 'ACTIVE' AND ${coversUser(sql`user_id`)} ORDER BY full_name, user_id`);
-        const nodes = await this.hierarchy.inArea(
-          tx,
-          await this.hierarchy.nodes(tx, LAST_LEVEL),
-        );
-        const { rows: types } = await tx.execute<{
-          code: string;
-          name: string;
-        }>(
-          sql`SELECT code, value AS name FROM master.code_value WHERE field_code = 'GIS001' AND status = 'ACTIVE'`,
-        );
-        const typeName = new Map(types.map((type) => [type.code, type.name]));
-        // The types used at a level, by name; two different types at one level are both named.
-        const levelNames = Array.from({ length: LAST_LEVEL }, (_, index) =>
-          [
-            ...new Set(
-              nodes
-                .filter((node) => node.level === index + 1 && node.nodeType)
-                .map((node) => typeName.get(node.nodeType!) ?? node.nodeType!),
-            ),
-          ].join(' / '),
-        );
-        return { users: users.rows, nodes, levelNames };
-      },
-    );
+      const nodes = await this.hierarchy.inArea(
+        tx,
+        await this.hierarchy.nodes(tx, LAST_LEVEL),
+      );
+      const { rows: types } = await tx.execute<{
+        code: string;
+        name: string;
+      }>(
+        sql`SELECT code, value AS name FROM master.code_value WHERE field_code = 'GIS001' AND status = 'ACTIVE'`,
+      );
+      const typeName = new Map(types.map((type) => [type.code, type.name]));
+      // The types used at a level, by name; two different types at one level are both named.
+      const levelNames = Array.from({ length: LAST_LEVEL }, (_, index) =>
+        [
+          ...new Set(
+            nodes
+              .filter((node) => node.level === index + 1 && node.nodeType)
+              .map((node) => typeName.get(node.nodeType!) ?? node.nodeType!),
+          ),
+        ].join(' / '),
+      );
+      return { users: users.rows, nodes, levelNames };
+    });
   }
 
   assign(
@@ -246,7 +244,9 @@ export class DataAssignmentsService {
           sql`SELECT pg_advisory_xact_lock(hashtext('da-user'), ${dto.userId}::int)`,
         );
         // A place is covered when the place itself or any place above it is assigned already.
-        const covering = new Map(found.path.map((node) => [node.cd, node.name]));
+        const covering = new Map(
+          found.path.map((node) => [node.cd, node.name]),
+        );
         const held = await tx.execute<{ nodeCd: number }>(sql`
           SELECT node_cd AS "nodeCd" FROM master.data_assignment
            WHERE user_id = ${dto.userId} AND status = 'ACTIVE' AND now() < valid_upto

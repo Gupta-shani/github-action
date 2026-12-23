@@ -167,18 +167,30 @@ export class HierarchyService {
    * One page of the schemes (Projects, level 3) the person may see, newest first: of one zone, and holding the words in
    * the names from the zone down or in the user code.
    */
-  projects(actor: Actor, client: ClientInfo, q: ProjectListQuery): Promise<Page<NodeEntry>> {
+  projects(
+    actor: Actor,
+    client: ClientInfo,
+    q: ProjectListQuery,
+  ): Promise<Page<NodeEntry>> {
     return this.admin.run(actor, client, 'hierarchy_admin.VIEW', async (tx) => {
       const words = q.q.toLowerCase();
       const wanted = (await this.nodes(tx, 3)).filter(
         (node) =>
           node.level === 3 &&
           (q.zoneCd === undefined || node.parentCd === q.zoneCd) &&
-          (!words || `${node.path.slice(1).join(' ')} ${node.userCd ?? ''}`.toLowerCase().includes(words)),
+          (!words ||
+            `${node.path.slice(1).join(' ')} ${node.userCd ?? ''}`
+              .toLowerCase()
+              .includes(words)),
       );
-      const shown = (await this.inArea(tx, wanted, true)).sort((a, b) => b.cd - a.cd);
+      const shown = (await this.inArea(tx, wanted, true)).sort(
+        (a, b) => b.cd - a.cd,
+      );
       // Counted like every list: past COUNT_CAP it says "more than".
-      return { rows: shown.slice(q.offset, q.offset + q.limit), total: Math.min(shown.length, COUNT_CAP + 1) };
+      return {
+        rows: shown.slice(q.offset, q.offset + q.limit),
+        total: Math.min(shown.length, COUNT_CAP + 1),
+      };
     });
   }
 

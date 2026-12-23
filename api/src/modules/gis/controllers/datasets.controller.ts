@@ -15,13 +15,20 @@ import {
 } from '@nestjs/common';
 import { Client, type ClientInfo } from '../../auth/decorators/client-info.js';
 import type { AuthenticatedRequest } from '../../auth/guards/session-auth.guard.js';
-import { type DatasetFields, DatasetsService } from '../services/datasets.service.js';
+import {
+  type DatasetFields,
+  DatasetsService,
+} from '../services/datasets.service.js';
 import { DatasetDto, DatasetSearchQuery } from '../dto/dataset.dto.js';
 import { ExportService } from '../services/export.service.js';
 import type { GisPermission } from '../services/gis-access.service.js';
 import { formFields, readUpload } from '../utils/receive-upload.js';
 
-const NODE_PERMISSIONS: GisPermission[] = ['gis_file.CREATE', 'gis_file.UPDATE', 'gis_file.VIEW'];
+const NODE_PERMISSIONS: GisPermission[] = [
+  'gis_file.CREATE',
+  'gis_file.UPDATE',
+  'gis_file.VIEW',
+];
 
 const toFields = (dto: DatasetDto): DatasetFields => ({
   name: dto.name,
@@ -45,7 +52,11 @@ export class DatasetsController {
 
   /** One page of the GIS files screen, by zone and words. */
   @Get('search')
-  search(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query() query: DatasetSearchQuery) {
+  search(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query() query: DatasetSearchQuery,
+  ) {
     return this.datasets.search(user, client, query);
   }
 
@@ -56,7 +67,11 @@ export class DatasetsController {
   }
 
   @Get('nodes')
-  nodes(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query('permission') permission = 'gis_file.CREATE') {
+  nodes(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query('permission') permission = 'gis_file.CREATE',
+  ) {
     if (!NODE_PERMISSIONS.includes(permission as GisPermission)) {
       throw new BadRequestException('Unknown permission');
     }
@@ -65,7 +80,10 @@ export class DatasetsController {
 
   /** multipart/form-data: the fields name, nodeCd, villageIds ("1,2,3"), description FIRST, then one file. */
   @Post()
-  async upload(@Req() request: AuthenticatedRequest, @Client() client: ClientInfo) {
+  async upload(
+    @Req() request: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+  ) {
     const { fields, file } = await readUpload(
       request,
       async (raw) => {
@@ -81,19 +99,32 @@ export class DatasetsController {
 
   @Patch(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  update(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Param('id', ParseIntPipe) id: number, @Body() dto: DatasetDto) {
+  update(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: DatasetDto,
+  ) {
     return this.datasets.update(user, client, id, toFields(dto));
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Param('id', ParseIntPipe) id: number) {
+  remove(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.datasets.remove(user, client, id);
   }
 
   /** Step one of downloading the file as it was uploaded: the access check, the audit event, and a one-time link. */
   @Post(':id/original-link')
-  original(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Param('id', ParseIntPipe) id: number) {
+  original(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.exports.originalLink(user, client, id);
   }
 }

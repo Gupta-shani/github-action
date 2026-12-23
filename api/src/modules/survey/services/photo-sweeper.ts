@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { APP_DB, type Database } from '../../../db/db.module.js';
 import { StorageService } from '../../gis/services/storage.service.js';
@@ -37,13 +43,20 @@ export class PhotoSweeper implements OnModuleInit, OnModuleDestroy {
            ORDER BY uploaded_at LIMIT ${BATCH} FOR UPDATE SKIP LOCKED)
         RETURNING storage_key AS key`);
       // One file that cannot be removed must not stop the others; its key is logged so it can be cleaned up.
-      const results = await Promise.allSettled(rows.map((row) => this.storage.remove(row.key)));
+      const results = await Promise.allSettled(
+        rows.map((row) => this.storage.remove(row.key)),
+      );
       results.forEach((result, i) => {
-        if (result.status === 'rejected') this.log.warn(`Orphaned photo file ${rows[i]!.key}: ${String(result.reason)}`);
+        if (result.status === 'rejected')
+          this.log.warn(
+            `Orphaned photo file ${rows[i]!.key}: ${String(result.reason)}`,
+          );
       });
       return rows.length;
     } catch (error) {
-      this.log.warn(`Photo sweep failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.log.warn(
+        `Photo sweep failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return 0;
     }
   }

@@ -39,7 +39,12 @@ describe('validateEnv (SMS settings)', () => {
   });
 
   it('accepts a fixed development OTP only with the development sender outside production', () => {
-    const dev = { ...base, SMS_PROVIDER: 'console', DEV_FIXED_OTP: '123456', DEV_FIXED_OTP_ENABLED: 'true' };
+    const dev = {
+      ...base,
+      SMS_PROVIDER: 'console',
+      DEV_FIXED_OTP: '123456',
+      DEV_FIXED_OTP_ENABLED: 'true',
+    };
     expect(validateEnv(dev).DEV_FIXED_OTP).toBe('123456');
     expect(
       validateEnv({ ...base, SMS_PROVIDER: 'console' }).DEV_FIXED_OTP,
@@ -53,7 +58,12 @@ describe('validateEnv (SMS settings)', () => {
       );
     }
     expect(() =>
-      validateEnv({ ...base, ...live, DEV_FIXED_OTP: '123456', DEV_FIXED_OTP_ENABLED: 'true' }),
+      validateEnv({
+        ...base,
+        ...live,
+        DEV_FIXED_OTP: '123456',
+        DEV_FIXED_OTP_ENABLED: 'true',
+      }),
     ).toThrow(/DEV_FIXED_OTP/);
     expect(() => validateEnv({ ...dev, DEV_FIXED_OTP: '12ab' })).toThrow(
       /6 digits/,
@@ -63,8 +73,17 @@ describe('validateEnv (SMS settings)', () => {
   it('ignores the fixed OTP while the switch is off or missing, even when the code is in the file', () => {
     const off = { ...base, SMS_PROVIDER: 'console', DEV_FIXED_OTP: '123456' };
     expect(validateEnv(off).DEV_FIXED_OTP).toBe('');
-    expect(validateEnv({ ...off, DEV_FIXED_OTP_ENABLED: 'false' }).DEV_FIXED_OTP).toBe('');
-    expect(validateEnv({ ...off, NODE_ENV: 'production', ...live, DEV_FIXED_OTP_ENABLED: 'false' }).DEV_FIXED_OTP).toBe('');
+    expect(
+      validateEnv({ ...off, DEV_FIXED_OTP_ENABLED: 'false' }).DEV_FIXED_OTP,
+    ).toBe('');
+    expect(
+      validateEnv({
+        ...off,
+        NODE_ENV: 'production',
+        ...live,
+        DEV_FIXED_OTP_ENABLED: 'false',
+      }).DEV_FIXED_OTP,
+    ).toBe('');
   });
 
   it('refuses an unknown provider', () => {
@@ -92,8 +111,13 @@ describe('validateEnv (JWT lifetime)', () => {
     const { JWT_ACCESS_TTL_SECONDS: _, ...rest } = base;
     const env = { ...rest, SMS_PROVIDER: 'console' };
     expect(validateEnv(env).JWT_ACCESS_TTL_SECONDS).toBe(120);
-    expect(validateEnv({ ...env, JWT_ACCESS_TTL_SECONDS: '300' }).JWT_ACCESS_TTL_SECONDS).toBe(300);
-    expect(() => validateEnv({ ...env, JWT_ACCESS_TTL_SECONDS: '-1' })).toThrow(/positive integer/);
+    expect(
+      validateEnv({ ...env, JWT_ACCESS_TTL_SECONDS: '300' })
+        .JWT_ACCESS_TTL_SECONDS,
+    ).toBe(300);
+    expect(() => validateEnv({ ...env, JWT_ACCESS_TTL_SECONDS: '-1' })).toThrow(
+      /positive integer/,
+    );
   });
 });
 
@@ -102,29 +126,52 @@ describe('validateEnv (TRUSTED_PROXIES)', () => {
 
   it('defaults to a proxy on this host and accepts a list of networks', () => {
     expect(validateEnv(env).TRUSTED_PROXIES).toBe('127.0.0.1,::1');
-    expect(validateEnv({ ...env, TRUSTED_PROXIES: '' }).TRUSTED_PROXIES).toBe('127.0.0.1,::1');
-    expect(validateEnv({ ...env, TRUSTED_PROXIES: '172.16.0.0/12, 10.1.2.3' }).TRUSTED_PROXIES).toBe(
-      '172.16.0.0/12, 10.1.2.3',
+    expect(validateEnv({ ...env, TRUSTED_PROXIES: '' }).TRUSTED_PROXIES).toBe(
+      '127.0.0.1,::1',
     );
+    expect(
+      validateEnv({ ...env, TRUSTED_PROXIES: '172.16.0.0/12, 10.1.2.3' })
+        .TRUSTED_PROXIES,
+    ).toBe('172.16.0.0/12, 10.1.2.3');
   });
 
   it('refuses a value that is not a list of networks, at start-up', () => {
-    expect(() => validateEnv({ ...env, TRUSTED_PROXIES: 'nginx' })).toThrow(/TRUSTED_PROXIES/);
+    expect(() => validateEnv({ ...env, TRUSTED_PROXIES: 'nginx' })).toThrow(
+      /TRUSTED_PROXIES/,
+    );
   });
 });
 
 describe('validateEnv (CORS_ORIGIN)', () => {
   it('accepts one origin, http or https, with a port', () => {
-    expect(validateEnv({ ...base, SMS_PROVIDER: 'console', CORS_ORIGIN: 'https://portal.example.in' }).CORS_ORIGIN).toBe('https://portal.example.in');
-    expect(validateEnv({ ...base, SMS_PROVIDER: 'console', CORS_ORIGIN: 'http://localhost:4200' }).CORS_ORIGIN).toBe('http://localhost:4200');
+    expect(
+      validateEnv({
+        ...base,
+        SMS_PROVIDER: 'console',
+        CORS_ORIGIN: 'https://portal.example.in',
+      }).CORS_ORIGIN,
+    ).toBe('https://portal.example.in');
+    expect(
+      validateEnv({
+        ...base,
+        SMS_PROVIDER: 'console',
+        CORS_ORIGIN: 'http://localhost:4200',
+      }).CORS_ORIGIN,
+    ).toBe('http://localhost:4200');
   });
 
-  it.each(['*', 'https://portal.example.in/', 'https://portal.example.in/app', 'portal.example.in', 'ftp://portal.example.in', 'https://a.in,https://b.in'])(
-    'refuses %s, so credentials never go to any site',
-    (origin) => {
-      expect(() => validateEnv({ ...base, SMS_PROVIDER: 'console', CORS_ORIGIN: origin })).toThrow(/CORS_ORIGIN must be one origin/);
-    },
-  );
+  it.each([
+    '*',
+    'https://portal.example.in/',
+    'https://portal.example.in/app',
+    'portal.example.in',
+    'ftp://portal.example.in',
+    'https://a.in,https://b.in',
+  ])('refuses %s, so credentials never go to any site', (origin) => {
+    expect(() =>
+      validateEnv({ ...base, SMS_PROVIDER: 'console', CORS_ORIGIN: origin }),
+    ).toThrow(/CORS_ORIGIN must be one origin/);
+  });
 });
 
 describe('validateEnv (database and Redis, from host, port and passwords)', () => {
@@ -133,38 +180,72 @@ describe('validateEnv (database and Redis, from host, port and passwords)', () =
   it('gives each pool its own role and password on the same server', () => {
     const valid = validateEnv(env);
     const server = { host: 'db.example', port: 5432, database: 'gis-portal' };
-    expect(valid.DB_AUTH).toEqual({ ...server, user: 'portal_auth_svc', password: 'auth-secret' });
-    expect(valid.DB_APP).toEqual({ ...server, user: 'portal_app', password: 'app-secret' });
+    expect(valid.DB_AUTH).toEqual({
+      ...server,
+      user: 'portal_auth_svc',
+      password: 'auth-secret',
+    });
+    expect(valid.DB_APP).toEqual({
+      ...server,
+      user: 'portal_app',
+      password: 'app-secret',
+    });
     expect(valid.REDIS).toEqual({ host: 'redis.example', port: 6379 });
   });
 
   it('keeps a password with URL characters as it is', () => {
-    expect(validateEnv({ ...env, DB_APP_PASSWORD: 'p@ss:w/rd#1' }).DB_APP.password).toBe('p@ss:w/rd#1');
+    expect(
+      validateEnv({ ...env, DB_APP_PASSWORD: 'p@ss:w/rd#1' }).DB_APP.password,
+    ).toBe('p@ss:w/rd#1');
   });
 
-  it.each(['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_AUTH_PASSWORD', 'DB_APP_PASSWORD', 'REDIS_HOST', 'REDIS_PORT'])(
-    'refuses to start without %s',
+  it.each([
+    'DB_HOST',
+    'DB_PORT',
+    'DB_NAME',
+    'DB_AUTH_PASSWORD',
+    'DB_APP_PASSWORD',
+    'REDIS_HOST',
+    'REDIS_PORT',
+  ])('refuses to start without %s', (key) => {
+    expect(() => validateEnv({ ...env, [key]: '' })).toThrow(
+      new RegExp(`${key} is required`),
+    );
+  });
+
+  it.each(['DB_PORT', 'REDIS_PORT', 'PORT'])(
+    'refuses a %s that is not a port number',
     (key) => {
-      expect(() => validateEnv({ ...env, [key]: '' })).toThrow(new RegExp(`${key} is required`));
+      for (const value of ['0', '70000', 'abc', '54.3']) {
+        expect(() => validateEnv({ ...env, [key]: value })).toThrow(
+          new RegExp(key),
+        );
+      }
     },
   );
 
-  it.each(['DB_PORT', 'REDIS_PORT', 'PORT'])('refuses a %s that is not a port number', (key) => {
-    for (const value of ['0', '70000', 'abc', '54.3']) {
-      expect(() => validateEnv({ ...env, [key]: value })).toThrow(new RegExp(key));
-    }
-  });
-
   it('takes optional TLS and Redis AUTH settings', () => {
-    const on = validateEnv({ ...env, DB_SSL: 'true', REDIS_PASSWORD: 'pw', REDIS_TLS: 'true' });
+    const on = validateEnv({
+      ...env,
+      DB_SSL: 'true',
+      REDIS_PASSWORD: 'pw',
+      REDIS_TLS: 'true',
+    });
     expect(on.DB_AUTH.ssl).toBe(true);
     expect(on.DB_APP.ssl).toBe(true);
-    expect(on.REDIS).toEqual({ host: 'redis.example', port: 6379, password: 'pw', tls: {} });
+    expect(on.REDIS).toEqual({
+      host: 'redis.example',
+      port: 6379,
+      password: 'pw',
+      tls: {},
+    });
     expect(validateEnv(env).DB_AUTH.ssl).toBeUndefined();
   });
 
   it('listens on every interface unless API_HOST is set', () => {
     expect(validateEnv(env).API_HOST).toBe('0.0.0.0');
-    expect(validateEnv({ ...env, API_HOST: '127.0.0.1' }).API_HOST).toBe('127.0.0.1');
+    expect(validateEnv({ ...env, API_HOST: '127.0.0.1' }).API_HOST).toBe(
+      '127.0.0.1',
+    );
   });
 });

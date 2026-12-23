@@ -42,13 +42,20 @@ export class MasterDataController {
   constructor(private readonly masterData: MasterDataService) {}
 
   @Get('fields')
-  fields(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query() query: ListQuery) {
+  fields(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query() query: ListQuery,
+  ) {
     return this.masterData.fields(user, client, query);
   }
 
   /** Every field, for the code values screen's field picker. */
   @Get('fields/choices')
-  fieldChoices(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo) {
+  fieldChoices(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+  ) {
     return this.masterData.fieldChoices(user, client);
   }
 

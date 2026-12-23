@@ -1,5 +1,10 @@
 import { join } from 'node:path';
-import type { GdalInput, GdalService, InputDriver, OgrLayerInfo } from '../services/gdal.service.js';
+import type {
+  GdalInput,
+  GdalService,
+  InputDriver,
+  OgrLayerInfo,
+} from '../services/gdal.service.js';
 import { documentProblem, extractEntries, readHead } from './upload-file.js';
 
 /** A problem with the file itself. Its message is shown to the person who uploaded it; anything else is only logged. */
@@ -17,7 +22,12 @@ export interface Source extends GdalInput {
 const SHAPE_PARTS = ['shp', 'shx', 'dbf', 'prj', 'cpg'];
 
 /** The driver for a file by the extension it was given here (never the uploader's name). KML is read by LIBKML, KMZ too. */
-const DRIVER: Record<string, InputDriver> = { shp: 'ESRI Shapefile', geojson: 'GeoJSON', kml: 'LIBKML', kmz: 'LIBKML' };
+const DRIVER: Record<string, InputDriver> = {
+  shp: 'ESRI Shapefile',
+  geojson: 'GeoJSON',
+  kml: 'LIBKML',
+  kmz: 'LIBKML',
+};
 
 const stem = (name: string): string =>
   (name.split('/').pop() ?? name).replace(/\.[^.]+$/, '');
@@ -41,9 +51,15 @@ export async function openSources(
 ): Promise<Source[]> {
   const { dir, extension } = upload;
   const work = gdal.workPath(dir);
-  const files: { path: string; name: string; ranged: boolean; driver: InputDriver }[] = [];
+  const files: {
+    path: string;
+    name: string;
+    ranged: boolean;
+    driver: InputDriver;
+  }[] = [];
   /** Unpacked KML and GeoJSON files, checked by their content as an upload of their own would be. */
-  const documents: { path: string; name: string; kind: 'kml' | 'geojson' }[] = [];
+  const documents: { path: string; name: string; kind: 'kml' | 'geojson' }[] =
+    [];
   if (extension === 'zip') {
     const targets = new Map<string, string>();
     upload.entries.forEach((entry, index) => {
@@ -56,7 +72,11 @@ export async function openSources(
         );
       } else {
         targets.set(entry.toLowerCase(), join(dir, `s${index}.${as}`));
-        documents.push({ path: join(dir, `s${index}.${as}`), name: stem(entry), kind: as === 'kml' ? 'kml' : 'geojson' });
+        documents.push({
+          path: join(dir, `s${index}.${as}`),
+          name: stem(entry),
+          kind: as === 'kml' ? 'kml' : 'geojson',
+        });
       }
       files.push({
         path: `${work}/s${index}.${as}`,
@@ -71,7 +91,10 @@ export async function openSources(
       upload.maxUnpacked,
     );
     for (const document of documents) {
-      const problem = documentProblem((await readHead(document.path)).text, document.kind);
+      const problem = documentProblem(
+        (await readHead(document.path)).text,
+        document.kind,
+      );
       if (problem) {
         throw new ImportProblem(`"${document.name}" in the ZIP ${problem}`);
       }
@@ -97,7 +120,9 @@ export async function openSources(
         continue;
       }
       if (info.name.startsWith('-')) {
-        throw new ImportProblem(`The layer "${info.name.slice(0, 60)}" of "${file.name}" has a name starting with "-". Rename it and upload again`);
+        throw new ImportProblem(
+          `The layer "${info.name.slice(0, 60)}" of "${file.name}" has a name starting with "-". Rename it and upload again`,
+        );
       }
       // A Shapefile is one layer, known by its file name; a KML has its own layer (folder) names.
       const name = file.ranged || layers.length === 1 ? file.name : info.name;

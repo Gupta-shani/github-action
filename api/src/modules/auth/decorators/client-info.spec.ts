@@ -25,7 +25,9 @@ describe('isLocalClient', () => {
   });
 
   it('refuses a client the proxy resolved to another address, and a Via header', () => {
-    expect(isLocalClient(client({ ip: '203.0.113.9', forwardedFor: '203.0.113.9' }))).toBe(false);
+    expect(
+      isLocalClient(client({ ip: '203.0.113.9', forwardedFor: '203.0.113.9' })),
+    ).toBe(false);
     expect(isLocalClient(client({ via: '1.1 proxy' }))).toBe(false);
   });
 });

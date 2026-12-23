@@ -25,9 +25,22 @@ import {
 export const KINDS = ['EDIT', 'NEW_PLOT', 'SPLIT', 'MERGE'] as const;
 /** Most parts one divide may make, and most plots one join may take. */
 export const MAX_PARTS = 10;
-export const NETWORKS = ['WIFI', '5G', '4G', '3G', '2G', 'OFFLINE', 'UNKNOWN'] as const;
+export const NETWORKS = [
+  'WIFI',
+  '5G',
+  '4G',
+  '3G',
+  '2G',
+  'OFFLINE',
+  'UNKNOWN',
+] as const;
 export const DECISIONS = ['APPROVE', 'RETURN', 'REJECT'] as const;
-export const STATUSES = ['SUBMITTED', 'APPROVED', 'RETURNED', 'REJECTED'] as const;
+export const STATUSES = [
+  'SUBMITTED',
+  'APPROVED',
+  'RETURNED',
+  'REJECTED',
+] as const;
 
 export class PointDto {
   @IsNumber()
@@ -210,7 +223,9 @@ export class NewPlotCheckDto extends NewPlotPlaceDto {
 
 /** The plots near the pointer to snap to: these layers, inside this box (west, south, east, north in degrees). */
 export class SnapQueryDto {
-  @Transform(({ value }) => (typeof value === 'string' ? value.split(',').map(Number) : value))
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.split(',').map(Number) : value,
+  )
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(50)
@@ -218,7 +233,9 @@ export class SnapQueryDto {
   @Min(1, { each: true })
   layers: number[];
 
-  @Transform(({ value }) => (typeof value === 'string' ? value.split(',').map(Number) : value))
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.split(',').map(Number) : value,
+  )
   @IsArray()
   @ArrayMinSize(4)
   @ArrayMaxSize(4)
@@ -289,7 +306,9 @@ export class SubmitSurveyDto extends PlotShapeDto {
   mapLocation: PointDto;
 
   /** The phone's own position at Submit. Required: a survey is never sent without location. */
-  @IsDefined({ message: 'location is required: a survey is never sent without location' })
+  @IsDefined({
+    message: 'location is required: a survey is never sent without location',
+  })
   @ValidateNested()
   @Type(() => LocationDto)
   location: LocationDto;
@@ -314,7 +333,6 @@ export class SubmitSurveyDto extends PlotShapeDto {
   @ArrayMaxSize(30)
   @IsUUID('all', { each: true })
   photoUuids: string[] = [];
-
 }
 
 export class ReviewDto {
@@ -435,7 +453,8 @@ export class ReviewerBulkDto {
 }
 
 const DISTANCE_LIMIT = 'The distance limit is a whole number of 5 m or more';
-const ACCURACY_LIMIT = 'The GPS accuracy limit is a whole number from 1 to 500 m';
+const ACCURACY_LIMIT =
+  'The GPS accuracy limit is a whole number from 1 to 500 m';
 
 /** The map colours of surveyed plots (Configuration → Colour configuration). */
 export class MapColoursDto {
@@ -605,7 +624,12 @@ export class SubmissionQueryDto extends SurveyListQueryDto {
 }
 
 /** Plot changes: what kind of change. A new plot is either in one of the scheme's files, or outside every file. */
-export const PLOT_CHANGES = ['NEW_IN_FILE', 'NEW_OUTSIDE', 'SPLIT', 'MERGE'] as const;
+export const PLOT_CHANGES = [
+  'NEW_IN_FILE',
+  'NEW_OUTSIDE',
+  'SPLIT',
+  'MERGE',
+] as const;
 
 /** The plot changes page: the list filters, and the kind of change. */
 export class PlotChangesQueryDto extends SurveyListQueryDto {

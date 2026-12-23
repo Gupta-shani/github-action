@@ -28,7 +28,13 @@ class FakeRedis {
   multi() {
     const steps: (() => unknown)[] = [];
     const chain = {
-      set: (key: string, value: number, ex: 'EX', seconds: number, nx: 'NX') => {
+      set: (
+        key: string,
+        value: number,
+        ex: 'EX',
+        seconds: number,
+        nx: 'NX',
+      ) => {
         steps.push(() => this.set(key, value, ex, seconds, nx));
         return chain;
       },
@@ -63,7 +69,9 @@ class FakeRedis {
     return this.values.has(key) ? String(this.values.get(key)) : null;
   }
   async ttl(key: string) {
-    return this.values.has(key) || this.hashes.has(key) ? (this.ttls.get(key) ?? -1) : -2;
+    return this.values.has(key) || this.hashes.has(key)
+      ? (this.ttls.get(key) ?? -1)
+      : -2;
   }
   async hmget(key: string, ...fields: string[]) {
     return fields.map((field) => this.hashes.get(key)?.[field] ?? null);
@@ -85,7 +93,13 @@ class FakeRedis {
     ).length;
   }
   /** The one script the service runs (consume): delete the challenge, then its wait only while the wait holds its token. */
-  async eval(_script: string, _keys: 2, challenge: string, cooldown: string, token: string) {
+  async eval(
+    _script: string,
+    _keys: 2,
+    challenge: string,
+    cooldown: string,
+    token: string,
+  ) {
     if ((await this.del(challenge)) !== 1) return 0;
     if (this.values.get(cooldown) === token) this.values.delete(cooldown);
     return 1;
@@ -156,7 +170,9 @@ describe('OtpService', () => {
       outcome: 'WRONG',
       triesLeft: 2,
     });
-    expect(await service.verify(token, 5, '123456')).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(token, 5, '123456')).toMatchObject({
+      outcome: 'OK',
+    });
   });
 
   it('never uses the fixed development OTP for a caller that is not on this machine', async () => {
@@ -174,7 +190,9 @@ describe('OtpService', () => {
 
   it('accepts the right OTP once', async () => {
     const { token, otp } = await issue();
-    expect(await service.verify(token, 5, otp)).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(token, 5, otp)).toMatchObject({
+      outcome: 'OK',
+    });
     expect(await service.verify(token, 5, otp)).toEqual({ outcome: 'EXPIRED' });
   });
 
@@ -201,7 +219,9 @@ describe('OtpService', () => {
     expect(await service.verify(token, 6, otp)).toEqual({
       outcome: 'MISMATCH',
     });
-    expect(await service.verify(token, 5, otp)).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(token, 5, otp)).toMatchObject({
+      outcome: 'OK',
+    });
   });
 
   it('treats an unknown or expired token as expired', async () => {
@@ -236,31 +256,44 @@ describe('OtpService', () => {
       },
     });
     const heard: (string | null)[] = [];
-    const result = await service.issueInBackground(5, '9000000002', async (ref) => {
-      heard.push(ref);
-    });
+    const result = await service.issueInBackground(
+      5,
+      '9000000002',
+      async (ref) => {
+        heard.push(ref);
+      },
+    );
     expect(result.status).toBe('QUEUED');
     expect(sent).toHaveLength(0);
     release();
     await vi.waitFor(() => expect(heard).toEqual(['ref-bg']));
     const token = (result as { token: string }).token;
-    expect(await service.verify(token, 5, sent[0]!.otp)).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(token, 5, sent[0]!.otp)).toMatchObject({
+      outcome: 'OK',
+    });
   });
 
   it('removes a background OTP whose SMS failed, reports null, and lets the user retry at once', async () => {
     failSending = true;
     const heard: (string | null)[] = [];
-    const result = await service.issueInBackground(5, '9000000002', async (ref) => {
-      heard.push(ref);
-    });
+    const result = await service.issueInBackground(
+      5,
+      '9000000002',
+      async (ref) => {
+        heard.push(ref);
+      },
+    );
     expect(result.status).toBe('QUEUED');
     await vi.waitFor(() => expect(heard).toEqual([null]));
     expect(redis.hashes.size).toBe(0);
-    expect((await service.issueInBackground(5, '9000000002', async () => {})).status).toBe('QUEUED');
+    expect(
+      (await service.issueInBackground(5, '9000000002', async () => {})).status,
+    ).toBe('QUEUED');
   });
 
   it('gives the forgotten-password page its own limits, so asking there cannot block a password change', async () => {
-    const background = () => service.issueInBackground(5, '9000000002', async () => {});
+    const background = () =>
+      service.issueInBackground(5, '9000000002', async () => {});
     expect((await background()).status).toBe('QUEUED');
     expect((await background()).status).toBe('COOLDOWN');
     for (let i = 0; i < 4; i++) {
@@ -280,9 +313,21 @@ describe('OtpService', () => {
   });
 
   it('ends the one-minute wait once the OTP is used, so signing out and back in gets a new OTP at once', async () => {
-    const { token, otp } = await service.issue(5, '9000000002', 'login').then((r) => ({ token: (r as { token: string }).token, otp: sent.at(-1)!.otp }));
-    expect(await service.issue(5, '9000000002', 'login')).toEqual({ status: 'PENDING', token, expiresInSeconds: 300, resendInSeconds: 60 });
-    expect(await service.verify(token, 5, otp, false, 'login')).toMatchObject({ outcome: 'OK' });
+    const { token, otp } = await service
+      .issue(5, '9000000002', 'login')
+      .then((r) => ({
+        token: (r as { token: string }).token,
+        otp: sent.at(-1)!.otp,
+      }));
+    expect(await service.issue(5, '9000000002', 'login')).toEqual({
+      status: 'PENDING',
+      token,
+      expiresInSeconds: 300,
+      resendInSeconds: 60,
+    });
+    expect(await service.verify(token, 5, otp, false, 'login')).toMatchObject({
+      outcome: 'OK',
+    });
     expect((await service.issue(5, '9000000002', 'login')).status).toBe('SENT');
   });
 
@@ -290,37 +335,53 @@ describe('OtpService', () => {
     const first = await service.issue(5, '9000000002', 'login');
     const sms = sent.length;
     const again = await service.issue(5, '9000000002', 'login');
-    expect(again).toMatchObject({ status: 'PENDING', token: (first as { token: string }).token });
+    expect(again).toMatchObject({
+      status: 'PENDING',
+      token: (first as { token: string }).token,
+    });
     expect(sent.length).toBe(sms);
     // Not for another number (the mobile changed in between), and not for the other purposes.
-    expect((await service.issue(5, '9000000003', 'login')).status).toBe('COOLDOWN');
+    expect((await service.issue(5, '9000000003', 'login')).status).toBe(
+      'COOLDOWN',
+    );
     await service.issue(5, '9000000002');
     expect((await service.issue(5, '9000000002')).status).toBe('COOLDOWN');
   });
 
   it('keeps the one-minute wait for sign-in once its OTP was used up by wrong tries', async () => {
-    const { token } = (await service.issue(5, '9000000002', 'login')) as { token: string };
-    for (let i = 0; i < 3; i++) await service.verify(token, 5, '000000x', false, 'login');
-    expect((await service.issue(5, '9000000002', 'login')).status).toBe('COOLDOWN');
+    const { token } = (await service.issue(5, '9000000002', 'login')) as {
+      token: string;
+    };
+    for (let i = 0; i < 3; i++)
+      await service.verify(token, 5, '000000x', false, 'login');
+    expect((await service.issue(5, '9000000002', 'login')).status).toBe(
+      'COOLDOWN',
+    );
   });
 
   it('keeps the five-minute limit when each OTP is used', async () => {
     for (let i = 0; i < 5; i++) {
       const { token, otp } = await issue();
-      expect(await service.verify(token, 5, otp)).toMatchObject({ outcome: 'OK' });
+      expect(await service.verify(token, 5, otp)).toMatchObject({
+        outcome: 'OK',
+      });
     }
     expect((await service.issue(5, '9000000002')).status).toBe('LIMIT');
   });
 
   it('keeps the one-minute wait after a wrong OTP', async () => {
     const { token } = await issue();
-    expect(await service.verify(token, 5, '000000x')).toMatchObject({ outcome: 'WRONG' });
+    expect(await service.verify(token, 5, '000000x')).toMatchObject({
+      outcome: 'WRONG',
+    });
     expect((await service.issue(5, '9000000002')).status).toBe('COOLDOWN');
   });
 
   it('with keep, leaves a right OTP for consume, which uses it once', async () => {
     const { token, otp } = await issue();
-    expect(await service.verify(token, 5, otp, true)).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(token, 5, otp, true)).toMatchObject({
+      outcome: 'OK',
+    });
     expect(await service.consume(token)).toBe(true);
     expect(await service.consume(token)).toBe(false);
     expect(await service.verify(token, 5, otp)).toEqual({ outcome: 'EXPIRED' });
@@ -332,11 +393,15 @@ describe('OtpService', () => {
     // A minute later a second OTP is sent: the wait is now the second one's.
     forgetThrottles();
     const second = await issue();
-    expect(await service.verify(first.token, 5, first.otp)).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(first.token, 5, first.otp)).toMatchObject({
+      outcome: 'OK',
+    });
     expect(redis.values.get('otp-cooldown:5')).toBe(second.token);
     expect((await service.issue(5, '9000000002')).status).toBe('COOLDOWN');
     // Using the second one ends its own wait.
-    expect(await service.verify(second.token, 5, second.otp)).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(second.token, 5, second.otp)).toMatchObject({
+      outcome: 'OK',
+    });
     expect(redis.values.has('otp-cooldown:5')).toBe(false);
   });
 
@@ -354,20 +419,31 @@ describe('OtpService', () => {
     const otp = sent.at(-1)!.otp;
     expect(sent.at(-1)!.mobile).toBe('9876543210');
     // Not usable as a password-change OTP (the default purpose), and the try is not spent.
-    expect(await service.verify(result.token, 5, otp)).toEqual({ outcome: 'MISMATCH' });
-    expect(await service.verify(result.token, 5, otp, false, 'mobile')).toEqual({ outcome: 'OK', mobile: '9876543210' });
+    expect(await service.verify(result.token, 5, otp)).toEqual({
+      outcome: 'MISMATCH',
+    });
+    expect(await service.verify(result.token, 5, otp, false, 'mobile')).toEqual(
+      { outcome: 'OK', mobile: '9876543210' },
+    );
   });
 
   it('never lets a password-change OTP confirm a new mobile number', async () => {
     const { token, otp } = await issue();
-    expect(await service.verify(token, 5, otp, false, 'mobile')).toEqual({ outcome: 'MISMATCH' });
-    expect(await service.verify(token, 5, otp)).toEqual({ outcome: 'OK', mobile: '9000000002' });
+    expect(await service.verify(token, 5, otp, false, 'mobile')).toEqual({
+      outcome: 'MISMATCH',
+    });
+    expect(await service.verify(token, 5, otp)).toEqual({
+      outcome: 'OK',
+      mobile: '9000000002',
+    });
   });
 
   it('gives a new mobile number its own limits, so asking for one cannot block a password change', async () => {
     await service.issue(5, '9876543210', 'mobile');
     expect((await service.issue(5, '9000000002')).status).toBe('SENT');
-    expect((await service.issue(5, '9876543210', 'mobile')).status).toBe('COOLDOWN');
+    expect((await service.issue(5, '9876543210', 'mobile')).status).toBe(
+      'COOLDOWN',
+    );
   });
 
   it('a sign-in OTP has its own limits and purpose, and its token tells whose it is', async () => {
@@ -377,8 +453,12 @@ describe('OtpService', () => {
     expect(await service.owner(result.token)).toBe(5);
     expect(await service.owner('x'.repeat(43))).toBeNull();
     // Not usable for a password change; usable once for the sign-in.
-    expect(await service.verify(result.token, 5, sent.at(-1)!.otp)).toEqual({ outcome: 'MISMATCH' });
-    expect(await service.verify(result.token, 5, sent.at(-1)!.otp, false, 'login')).toMatchObject({ outcome: 'OK' });
+    expect(await service.verify(result.token, 5, sent.at(-1)!.otp)).toEqual({
+      outcome: 'MISMATCH',
+    });
+    expect(
+      await service.verify(result.token, 5, sent.at(-1)!.otp, false, 'login'),
+    ).toMatchObject({ outcome: 'OK' });
     expect(await service.owner(result.token)).toBeNull();
     // Using the sign-in OTP ends only its own wait; the password-change OTP still waits its minute.
     expect((await service.issue(5, '9000000002', 'login')).status).toBe('SENT');

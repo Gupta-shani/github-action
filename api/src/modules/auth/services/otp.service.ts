@@ -32,7 +32,12 @@ export type OtpPurpose = 'password' | 'mobile' | 'login';
 export type OtpIssue =
   | { status: 'SENT'; token: string; reference: string }
   /** Signing in again within the minute: the OTP already sent still works, so no new one is sent. Seconds left on each. */
-  | { status: 'PENDING'; token: string; expiresInSeconds: number; resendInSeconds: number }
+  | {
+      status: 'PENDING';
+      token: string;
+      expiresInSeconds: number;
+      resendInSeconds: number;
+    }
   | { status: 'COOLDOWN' | 'LIMIT' | 'SEND_FAILED' };
 export type OtpCheck =
   /** mobile: the number the OTP was sent to (a mobile change saves exactly that one). */
@@ -69,9 +74,20 @@ export class OtpService {
   private readonly key: Buffer;
   private readonly fixedOtp: string | null;
 
-  async issue(userId: number, mobile: string, purpose: OtpPurpose = 'password', local = false): Promise<OtpIssue> {
+  async issue(
+    userId: number,
+    mobile: string,
+    purpose: OtpPurpose = 'password',
+    local = false,
+  ): Promise<OtpIssue> {
     // Each purpose has its own allowance: signing in, a new mobile number and a password change never hold each other up.
-    const reserved = await this.reserve(userId, purpose === 'password' ? 'otp' : `otp-${purpose}`, purpose, mobile, local);
+    const reserved = await this.reserve(
+      userId,
+      purpose === 'password' ? 'otp' : `otp-${purpose}`,
+      purpose,
+      mobile,
+      local,
+    );
     if (reserved.status === 'COOLDOWN' && purpose === 'login') {
       return (await this.pending(userId, mobile)) ?? reserved;
     }
@@ -94,15 +110,25 @@ export class OtpService {
     mobile: string,
     sent: (reference: string | null) => Promise<void>,
     local = false,
-  ): Promise<{ status: 'QUEUED'; token: string } | { status: 'COOLDOWN' | 'LIMIT' }> {
-    const reserved = await this.reserve(userId, 'otp-reset', 'password', mobile, local);
+  ): Promise<
+    { status: 'QUEUED'; token: string } | { status: 'COOLDOWN' | 'LIMIT' }
+  > {
+    const reserved = await this.reserve(
+      userId,
+      'otp-reset',
+      'password',
+      mobile,
+      local,
+    );
     if (reserved.status !== 'READY') {
       return reserved;
     }
     void this.deliver(mobile, reserved)
       .then(sent)
       .catch((error: unknown) =>
-        this.logger.error(`Recording the OTP delivery failed: ${String(error)}`),
+        this.logger.error(
+          `Recording the OTP delivery failed: ${String(error)}`,
+        ),
       );
     return { status: 'QUEUED', token: reserved.token };
   }
@@ -111,7 +137,10 @@ export class OtpService {
    * The sign-in OTP sent less than a minute ago, while it is still unused and was sent to this mobile. The cooldown key
    * holds its token, so a second sign-in (a reload, another tab, Back) goes on to it instead of being told to wait.
    */
-  private async pending(userId: number, mobile: string): Promise<OtpIssue | null> {
+  private async pending(
+    userId: number,
+    mobile: string,
+  ): Promise<OtpIssue | null> {
     const cooldown = `otp-login-cooldown:${userId}`;
     const token = await this.redis.get(cooldown);
     if (!token) return null;
@@ -121,8 +150,19 @@ export class OtpService {
       this.redis.ttl(key),
       this.redis.ttl(cooldown),
     ]);
-    if (Number(owner) !== userId || purpose !== 'login' || sentTo !== mobile || expires <= 0) return null;
-    return { status: 'PENDING', token, expiresInSeconds: expires, resendInSeconds: Math.max(resend, 1) };
+    if (
+      Number(owner) !== userId ||
+      purpose !== 'login' ||
+      sentTo !== mobile ||
+      expires <= 0
+    )
+      return null;
+    return {
+      status: 'PENDING',
+      token,
+      expiresInSeconds: expires,
+      resendInSeconds: Math.max(resend, 1),
+    };
   }
 
   /** Applies the per-user limits of one allowance, then stores a new OTP (only its keyed hash) for five minutes. */
@@ -132,7 +172,10 @@ export class OtpService {
     purpose: OtpPurpose,
     mobile: string,
     local: boolean,
-  ): Promise<{ status: 'READY'; token: string; otp: string; cooldown: string } | { status: 'COOLDOWN' | 'LIMIT' }> {
+  ): Promise<
+    | { status: 'READY'; token: string; otp: string; cooldown: string }
+    | { status: 'COOLDOWN' | 'LIMIT' }
+  > {
     const cooldown = `${allowance}-cooldown:${userId}`;
     const window = `${allowance}-window:${userId}`;
     const token = randomBytes(32).toString('base64url');
@@ -158,7 +201,14 @@ export class OtpService {
     const key = `otp:${token}`;
     await this.redis
       .multi()
-      .hset(key, { userId, purpose, mobile, cooldown, hash: this.hash(token, otp), tries: 0 })
+      .hset(key, {
+        userId,
+        purpose,
+        mobile,
+        cooldown,
+        hash: this.hash(token, otp),
+        tries: 0,
+      })
       .expire(key, OTP_TTL_SECONDS)
       .exec();
     return { status: 'READY', token, otp, cooldown };
@@ -184,14 +234,23 @@ export class OtpService {
    * Checks the OTP and, when right, uses it up. With `keep` a right OTP stays (its tries still count), so the caller can
    * check more after it and then take it with consume. An OTP of another user or sent for another purpose never matches.
    */
-  async verify(token: string, userId: number, otp: string, keep = false, purpose: OtpPurpose = 'password'): Promise<OtpCheck> {
+  async verify(
+    token: string,
+    userId: number,
+    otp: string,
+    keep = false,
+    purpose: OtpPurpose = 'password',
+  ): Promise<OtpCheck> {
     const key = `otp:${token}`;
     const challenge = await this.redis.hgetall(key);
     if (!challenge['hash']) {
       return { outcome: 'EXPIRED' };
     }
     // OTPs stored before purposes existed were all for a password.
-    if (Number(challenge['userId']) !== userId || (challenge['purpose'] ?? 'password') !== purpose) {
+    if (
+      Number(challenge['userId']) !== userId ||
+      (challenge['purpose'] ?? 'password') !== purpose
+    ) {
       return { outcome: 'MISMATCH' };
     }
 
@@ -212,7 +271,9 @@ export class OtpService {
       }
       return { outcome: 'WRONG', triesLeft: MAX_TRIES - tries };
     }
-    return keep || (await this.consume(token)) ? { outcome: 'OK', mobile: challenge['mobile'] ?? '' } : { outcome: 'EXPIRED' };
+    return keep || (await this.consume(token))
+      ? { outcome: 'OK', mobile: challenge['mobile'] ?? '' }
+      : { outcome: 'EXPIRED' };
   }
 
   /** Whose OTP this token is (sign-in, step two, knows only the token); null when it is unknown or has run out. */

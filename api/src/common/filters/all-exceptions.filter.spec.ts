@@ -17,14 +17,21 @@ function answer(error: unknown): { status: number; body: { message: string } } {
     },
   };
   const host = {
-    switchToHttp: () => ({ getRequest: () => ({ method: 'PUT', url: '/x', id: 'r1' }), getResponse: () => reply }),
+    switchToHttp: () => ({
+      getRequest: () => ({ method: 'PUT', url: '/x', id: 'r1' }),
+      getResponse: () => reply,
+    }),
   } as unknown as ArgumentsHost;
   new AllExceptionsFilter().catch(error, host);
   return sent;
 }
 
 const missing = (relation: string) =>
-  Object.assign(new Error('query failed'), { cause: Object.assign(new Error(`relation "${relation}" does not exist`), { code: '42P01' }) });
+  Object.assign(new Error('query failed'), {
+    cause: Object.assign(new Error(`relation "${relation}" does not exist`), {
+      code: '42P01',
+    }),
+  });
 
 describe('AllExceptionsFilter: a missing table', () => {
   it('is a gone layer (404) when it is the table of a layer', () => {
@@ -42,7 +49,9 @@ describe('AllExceptionsFilter: a missing table', () => {
 
 describe('AllExceptionsFilter: an exclusion rule', () => {
   it('is a conflict (409), like a unique rule, not a server fault', () => {
-    const { status, body } = answer(Object.assign(new Error('query failed'), { cause: { code: '23P01' } }));
+    const { status, body } = answer(
+      Object.assign(new Error('query failed'), { cause: { code: '23P01' } }),
+    );
     expect(status).toBe(409);
     expect(body.message).toBe('That value is already in use');
   });

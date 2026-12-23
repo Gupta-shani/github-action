@@ -39,6 +39,14 @@ export class AuthAudit {
     { category = 'AUTH', userId, sessionId, detail = {} }: AuditOptions = {},
     db: Pick<Database, 'execute'> = this.db,
   ): Promise<void> {
-    await writeEvent(db, client, category, eventType, outcome, { userId, sessionId }, detail);
+    await writeEvent(
+      db,
+      client,
+      category,
+      eventType,
+      outcome,
+      { userId, sessionId },
+      detail,
+    );
   }
 }

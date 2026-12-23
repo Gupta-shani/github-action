@@ -6,9 +6,18 @@ import { buildXlsx } from './xlsx.js';
 
 type Row = { no: string; keys: string[] };
 
-const photo = () => sharp({ create: { width: 800, height: 400, channels: 3, background: '#3a7' } }).jpeg().toBuffer();
+const photo = () =>
+  sharp({
+    create: { width: 800, height: 400, channels: 3, background: '#3a7' },
+  })
+    .jpeg()
+    .toBuffer();
 
-async function build(rows: Row[], read: (key: string) => Promise<Buffer>, log: string[] = []) {
+async function build(
+  rows: Row[],
+  read: (key: string) => Promise<Buffer>,
+  log: string[] = [],
+) {
   const tx = { execute: async () => ({ rows }) } as unknown as Tx;
   const file = await buildXlsx<Row>(
     async (work) => {
@@ -35,14 +44,40 @@ async function build(rows: Row[], read: (key: string) => Promise<Buffer>, log: s
 describe('buildXlsx', () => {
   it('puts each photo, shrunk, in its row and photo column', async () => {
     const bytes = await photo();
-    const sheet = await build([{ no: '7', keys: ['a', 'b'] }, { no: '8', keys: [] }], async () => bytes);
-    expect(sheet.getRow(1).values).toEqual([undefined, 'Plot', 'Photo 1', 'Photo 2']);
+    const sheet = await build(
+      [
+        { no: '7', keys: ['a', 'b'] },
+        { no: '8', keys: [] },
+      ],
+      async () => bytes,
+    );
+    expect(sheet.getRow(1).values).toEqual([
+      undefined,
+      'Plot',
+      'Photo 1',
+      'Photo 2',
+    ]);
     expect(sheet.getCell('A2').value).toBe('7');
     expect(sheet.getCell('A3').value).toBe('8');
     const images = sheet.getImages();
-    expect(images.map((image) => [image.range.tl.nativeRow, image.range.tl.nativeCol])).toEqual([[1, 1], [1, 2]]);
-    const sizes = images.map((image) => (image.range as unknown as { ext: { width: number; height: number } }).ext);
-    expect(sizes).toEqual([{ width: 160, height: 80 }, { width: 160, height: 80 }]);
+    expect(
+      images.map((image) => [
+        image.range.tl.nativeRow,
+        image.range.tl.nativeCol,
+      ]),
+    ).toEqual([
+      [1, 1],
+      [1, 2],
+    ]);
+    const sizes = images.map(
+      (image) =>
+        (image.range as unknown as { ext: { width: number; height: number } })
+          .ext,
+    );
+    expect(sizes).toEqual([
+      { width: 160, height: 80 },
+      { width: 160, height: 80 },
+    ]);
   });
 
   it('writes "Photo not available" when a photo cannot be read', async () => {

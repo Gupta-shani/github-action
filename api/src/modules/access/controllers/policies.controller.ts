@@ -13,7 +13,11 @@ import {
 import { Client, type ClientInfo } from '../../auth/decorators/client-info.js';
 import type { AuthenticatedRequest } from '../../auth/guards/session-auth.guard.js';
 import { ReasonDto } from '../../roles/dto/role-assignment.dto.js';
-import { CreatePolicyDto, PolicyListQuery, PolicyVersionDto } from '../dto/policy.dto.js';
+import {
+  CreatePolicyDto,
+  PolicyListQuery,
+  PolicyVersionDto,
+} from '../dto/policy.dto.js';
 import { PoliciesService } from '../services/policies.service.js';
 
 /** Access is decided per request by the database (see AdminTransaction), on top of the global login guard. */
@@ -22,7 +26,11 @@ export class PoliciesController {
   constructor(private readonly policies: PoliciesService) {}
 
   @Get()
-  list(@Req() { user }: AuthenticatedRequest, @Client() client: ClientInfo, @Query() query: PolicyListQuery) {
+  list(
+    @Req() { user }: AuthenticatedRequest,
+    @Client() client: ClientInfo,
+    @Query() query: PolicyListQuery,
+  ) {
     return this.policies.list(user, client, query);
   }
 

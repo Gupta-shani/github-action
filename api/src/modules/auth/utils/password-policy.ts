@@ -1,7 +1,17 @@
 import { PASSWORD_MIN_LENGTH } from './limits.js';
 
 /** Words and runs that the first guesses of any attacker contain. The web checklist (change-password.ts) has the same list. */
-const WEAK_PARTS = ['password', 'passw0rd', 'admin', 'welcome', 'qwerty', 'asdf', 'abcdef', '123456', '654321'];
+const WEAK_PARTS = [
+  'password',
+  'passw0rd',
+  'admin',
+  'welcome',
+  'qwerty',
+  'asdf',
+  'abcdef',
+  '123456',
+  '654321',
+];
 
 /**
  * What is wrong with the new password, or null when it is acceptable. The upper length limit is checked on the request,

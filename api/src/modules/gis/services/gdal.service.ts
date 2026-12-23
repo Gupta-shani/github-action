@@ -34,10 +34,33 @@ export interface GdalCommand {
 const TIMEOUT_MS = 15 * 60 * 1000;
 
 /** The only variables a GDAL tool (or the docker client that runs it) is given: nothing of the API's own settings. */
-const LOCAL_ENV = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'GDAL_DATA', 'PROJ_DATA', 'PROJ_LIB', 'LD_LIBRARY_PATH', 'LD_PRELOAD'];
-const DOCKER_ENV = ['PATH', 'HOME', 'XDG_RUNTIME_DIR', 'DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT', 'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY'];
+const LOCAL_ENV = [
+  'PATH',
+  'HOME',
+  'TMPDIR',
+  'LANG',
+  'LC_ALL',
+  'GDAL_DATA',
+  'PROJ_DATA',
+  'PROJ_LIB',
+  'LD_LIBRARY_PATH',
+  'LD_PRELOAD',
+];
+const DOCKER_ENV = [
+  'PATH',
+  'HOME',
+  'XDG_RUNTIME_DIR',
+  'DOCKER_HOST',
+  'DOCKER_CONFIG',
+  'DOCKER_CONTEXT',
+  'DOCKER_CERT_PATH',
+  'DOCKER_TLS_VERIFY',
+];
 
-export function gdalEnv(docker: boolean, from: NodeJS.ProcessEnv = process.env): Record<string, string> {
+export function gdalEnv(
+  docker: boolean,
+  from: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
   const env: Record<string, string> = {};
   for (const key of docker ? DOCKER_ENV : LOCAL_ENV) {
     const value = from[key];
@@ -51,16 +74,35 @@ export function gdalEnv(docker: boolean, from: NodeJS.ProcessEnv = process.env):
  * with every dimension the file has (heights kept). A feature GDAL cannot convert stops the reading with its error: the
  * file is refused, never imported with features missing.
  */
-export function featuresArgs(input: GdalInput, layer: string, assumeWgs84: boolean, range?: { from: number; to: number }): string[] {
+export function featuresArgs(
+  input: GdalInput,
+  layer: string,
+  assumeWgs84: boolean,
+  range?: { from: number; to: number },
+): string[] {
   // A layer name is a positional argument: one starting with "-" would be read as an option.
   if (layer.startsWith('-')) {
     throw new Error(`Unsafe layer name "${layer.slice(0, 60)}"`);
   }
   return [
-    '-if', input.driver, '-f', 'GeoJSONSeq', '/vsistdout/', input.path, layer,
+    '-if',
+    input.driver,
+    '-f',
+    'GeoJSONSeq',
+    '/vsistdout/',
+    input.path,
+    layer,
     ...(assumeWgs84 ? ['-s_srs', 'EPSG:4326'] : []),
-    '-t_srs', 'EPSG:4326', '-lco', 'RS=NO',
-    ...(range ? ['-where', `FID >= ${Math.trunc(range.from)} AND FID < ${Math.trunc(range.to)}`] : []),
+    '-t_srs',
+    'EPSG:4326',
+    '-lco',
+    'RS=NO',
+    ...(range
+      ? [
+          '-where',
+          `FID >= ${Math.trunc(range.from)} AND FID < ${Math.trunc(range.to)}`,
+        ]
+      : []),
   ];
 }
 
@@ -93,8 +135,20 @@ export class GdalService {
 
   /** The layers of a source: names, feature counts, fields, coordinate system and extent. Reads no features. */
   async info(input: GdalInput): Promise<OgrLayerInfo[]> {
-    const { file, args, env } = this.command('ogrinfo', ['-if', input.driver, '-json', '-so', '-al', '-ro', input.path]);
-    const { stdout } = await run(file, args, { env, timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
+    const { file, args, env } = this.command('ogrinfo', [
+      '-if',
+      input.driver,
+      '-json',
+      '-so',
+      '-al',
+      '-ro',
+      input.path,
+    ]);
+    const { stdout } = await run(file, args, {
+      env,
+      timeout: TIMEOUT_MS,
+      maxBuffer: 64 * 1024 * 1024,
+    });
     const parsed = JSON.parse(stdout) as {
       layers?: {
         name: string;
@@ -102,7 +156,9 @@ export class GdalService {
         fields?: { name: string; type: string }[];
         geometryFields?: {
           extent?: number[];
-          coordinateSystem?: { projjson?: { id?: { authority?: string; code?: number } } } | null;
+          coordinateSystem?: {
+            projjson?: { id?: { authority?: string; code?: number } };
+          } | null;
         }[];
       }[];
     };
@@ -114,8 +170,15 @@ export class GdalService {
         name: layer.name,
         featureCount: layer.featureCount ?? 0,
         fields: (layer.fields ?? []).map(({ name, type }) => ({ name, type })),
-        crs: !geometry?.coordinateSystem ? null : id?.authority && id.code ? `${id.authority}:${id.code}` : 'custom',
-        extent: extent?.length === 4 && extent.every(Number.isFinite) ? (extent as [number, number, number, number]) : null,
+        crs: !geometry?.coordinateSystem
+          ? null
+          : id?.authority && id.code
+            ? `${id.authority}:${id.code}`
+            : 'custom',
+        extent:
+          extent?.length === 4 && extent.every(Number.isFinite)
+            ? (extent as [number, number, number, number])
+            : null,
       };
     });
   }
@@ -125,20 +188,45 @@ export class GdalService {
    * standard output of the command returned here (a reader thread runs it). Several ranges of a large Shapefile are
    * read at the same time.
    */
-  featuresCommand(input: GdalInput, layer: string, assumeWgs84: boolean, range?: { from: number; to: number }): GdalCommand {
-    return this.command('ogr2ogr', featuresArgs(input, layer, assumeWgs84, range));
+  featuresCommand(
+    input: GdalInput,
+    layer: string,
+    assumeWgs84: boolean,
+    range?: { from: number; to: number },
+  ): GdalCommand {
+    return this.command(
+      'ogr2ogr',
+      featuresArgs(input, layer, assumeWgs84, range),
+    );
   }
 
   /** Converts a file in a work directory to another format in the same directory (for exports). */
   async convert(args: string[]): Promise<void> {
     const { file, args: argv, env } = this.command('ogr2ogr', args);
-    await run(file, argv, { env, timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 });
+    await run(file, argv, {
+      env,
+      timeout: TIMEOUT_MS,
+      maxBuffer: 16 * 1024 * 1024,
+    });
   }
 
   private command(tool: string, args: string[]): GdalCommand {
     // `timeout` runs inside the container too: stopping the docker client alone would leave the tool running there.
     return this.docker
-      ? { file: 'docker', args: ['exec', this.container, 'timeout', '-k', '5', String(TIMEOUT_MS / 1000), tool, ...args], env: this.env }
+      ? {
+          file: 'docker',
+          args: [
+            'exec',
+            this.container,
+            'timeout',
+            '-k',
+            '5',
+            String(TIMEOUT_MS / 1000),
+            tool,
+            ...args,
+          ],
+          env: this.env,
+        }
       : { file: tool, args, env: this.env };
   }
 }

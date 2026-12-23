@@ -42,7 +42,10 @@ export class DataAssignmentsController {
     const csv = await this.assignments.csv(user, client, query);
     return reply
       .header('Content-Type', 'text/csv; charset=utf-8')
-      .header('Content-Disposition', 'attachment; filename="access-management.csv"')
+      .header(
+        'Content-Disposition',
+        'attachment; filename="access-management.csv"',
+      )
       .send(csv);
   }
 

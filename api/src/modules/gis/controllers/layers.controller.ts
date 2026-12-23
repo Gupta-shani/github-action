@@ -159,10 +159,17 @@ export class LayersController {
     @Res() reply: FastifyReply,
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
-    const { etag, status } = await this.layers.surveyStatus(user, client, id, ifNoneMatch);
+    const { etag, status } = await this.layers.surveyStatus(
+      user,
+      client,
+      id,
+      ifNoneMatch,
+    );
     // The browser keeps it but asks again each time, with the ETag: a few bytes while nothing changed.
     reply.header('Cache-Control', 'private, no-cache').header('ETag', etag);
-    return status ? reply.send(status) : reply.status(HttpStatus.NOT_MODIFIED).send();
+    return status
+      ? reply.send(status)
+      : reply.status(HttpStatus.NOT_MODIFIED).send();
   }
 
   /**

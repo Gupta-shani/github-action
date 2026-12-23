@@ -1,9 +1,18 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { normalizeMobile } from '../../auth/utils/mobile.js';
 import { PASSWORD_MAX_LENGTH } from '../../auth/utils/limits.js';
 
-const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 /** What a signed-in user changes about themselves on My profile (the mobile number has its own two steps). */
 export class ProfileFieldsDto {
@@ -14,9 +23,14 @@ export class ProfileFieldsDto {
   fullName: string;
 
   /** Empty removes the email. */
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
   @IsOptional()
-  @IsEmail({}, { message: 'Enter a valid email address, like name@example.com' })
+  @IsEmail(
+    {},
+    { message: 'Enter a valid email address, like name@example.com' },
+  )
   @MaxLength(254)
   email?: string;
 
@@ -30,7 +44,9 @@ export class ProfileFieldsDto {
 /** A new mobile number, step one: the current password, and the number the OTP goes to. */
 export class MobileOtpRequestDto {
   // "+91 98765 43210" is accepted and kept as the 10 digits, as on the Users screen.
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? (normalizeMobile(value) ?? value) : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? (normalizeMobile(value) ?? value) : value,
+  )
   @Matches(/^[6-9]\d{9}$/, { message: 'Enter a valid 10-digit mobile number' })
   mobile: string;
 

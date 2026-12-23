@@ -11,7 +11,9 @@ const legacyHash = (password: string): string => {
 describe('password hashing', () => {
   it('stores scrypt N=2^17, r=8, p=1 with its parameters, and verifies it', async () => {
     const stored = await hashPassword('Ganga-River-Lotus-81');
-    expect(stored).toMatch(/^scrypt\$131072\$8\$1\$[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{88}$/);
+    expect(stored).toMatch(
+      /^scrypt\$131072\$8\$1\$[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{88}$/,
+    );
     expect(await verifyPassword('Ganga-River-Lotus-81', stored)).toBe(true);
     expect(await verifyPassword('Ganga-River-Lotus-82', stored)).toBe(false);
     expect(needsRehash(stored)).toBe(false);
@@ -34,8 +36,13 @@ describe('password hashing', () => {
 
   it('refuses a damaged hash or one asking for too much memory, without throwing', async () => {
     const key = 'A'.repeat(88);
-    for (const stored of ['', 'garbage', 'scrypt$x$8$1$AAAA$' + key, 'scrypt$1000$8$1$AAAA$' + key,
-                          `scrypt$${2 ** 24}$8$1$AAAA$${key}`]) {
+    for (const stored of [
+      '',
+      'garbage',
+      'scrypt$x$8$1$AAAA$' + key,
+      'scrypt$1000$8$1$AAAA$' + key,
+      `scrypt$${2 ** 24}$8$1$AAAA$${key}`,
+    ]) {
       expect(await verifyPassword('pw', stored)).toBe(false);
     }
   });

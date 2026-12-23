@@ -4,11 +4,31 @@ import { type SQL, sql } from 'drizzle-orm';
 import type { Actor } from '../../auth/services/admin-transaction.service.js';
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
 import { GisAccess } from '../../gis/services/gis-access.service.js';
-import type { ActivityQueryDto, LogQueryDto, PlotChangesQueryDto, SubmissionQueryDto } from '../dto/survey.dto.js';
+import type {
+  ActivityQueryDto,
+  LogQueryDto,
+  PlotChangesQueryDto,
+  SubmissionQueryDto,
+} from '../dto/survey.dto.js';
 import { CSV_MAX_ROWS, exportSize, streamCsv } from '../csv.js';
-import { COUNT_CAP, FILE_PLACES, PLOT_NO, placeRights, seesRow, SURVEY_WHERE } from '../survey-place.js';
+import {
+  COUNT_CAP,
+  FILE_PLACES,
+  PLOT_NO,
+  placeRights,
+  seesRow,
+  SURVEY_WHERE,
+} from '../survey-place.js';
 import { layerIdList, surveyMasks } from '../visible-layers.js';
-import { SHORT_SEARCH, SPARSE_SEARCH, SPARSE_SURVEYS, foundIds, idIn, likeOf, plotNoMatch } from '../search.js';
+import {
+  SHORT_SEARCH,
+  SPARSE_SEARCH,
+  SPARSE_SURVEYS,
+  foundIds,
+  idIn,
+  likeOf,
+  plotNoMatch,
+} from '../search.js';
 import type { Tx } from '../../auth/services/auth-audit.service.js';
 
 /** The files, places and kind of change of new, divided and joined plots (a new plot outside every file: NEW_OUTSIDE). */
@@ -46,7 +66,6 @@ const CHANGES = sql`CROSS JOIN LATERAL (
                                ELSE to_jsonb('redrawn'::text) END)
            WHERE s.new_geometry IS NOT NULL) c`;
 
-
 /** The distinct places the survey log names, found by skipping through the log_scheme index (scheme_cd first). */
 const LOG_PLACES = sql`
   WITH RECURSIVE p(cd) AS (
@@ -55,9 +74,6 @@ const LOG_PLACES = sql`
     SELECT (SELECT l.scheme_cd FROM survey.log l WHERE l.scheme_cd > p.cd ORDER BY l.scheme_cd LIMIT 1) FROM p WHERE p.cd IS NOT NULL)
   SELECT cd FROM p WHERE cd IS NOT NULL`;
 
-
-
-
 /**
  * The words of a report's search box, for a row of survey `s`: in the survey number, the plot number (only where the caller
  * may see plot numbers: a hidden number must not be found by guessing it), the name of the survey's file, the surveyor's
@@ -65,15 +81,24 @@ const LOG_PLACES = sql`
  * words are checked while the surveys are read; a part about the joined file made the planner pair every file with every
  * survey first (18 s for the change report at 200,000 surveys).
  */
-function wordsIn(q: string | undefined, plotNoHidden: Set<number>, ...more: SQL[]): SQL {
+function wordsIn(
+  q: string | undefined,
+  plotNoHidden: Set<number>,
+  ...more: SQL[]
+): SQL {
   const like = likeOf(q);
   if (like === null) return sql`TRUE`;
-  const number = /^#?\d{1,15}$/.test(q!.trim()) ? Number(q!.trim().replace('#', '')) : null;
+  const number = /^#?\d{1,15}$/.test(q!.trim())
+    ? Number(q!.trim().replace('#', ''))
+    : null;
   return sql`(${number === null ? sql`FALSE` : sql`s.submission_id = ${number}`}
            OR (s.layer_id <> ALL(${layerIdList([...plotNoHidden])}) AND ${plotNoMatch(sql`s.plot_no`, q!.trim(), like)})
            OR s.layer_id IN (SELECT fl.layer_id FROM gis.layers fl JOIN gis.datasets fd ON fd.dataset_id = fl.dataset_id WHERE fd.name ILIKE ${like})
            OR s.user_id IN (SELECT su.user_id FROM auth.users su WHERE su.full_name ILIKE ${like})
-           ${sql.join(more.map((text) => sql` OR ${text} ILIKE ${like}`), sql``)})`;
+           ${sql.join(
+             more.map((text) => sql` OR ${text} ILIKE ${like}`),
+             sql``,
+           )})`;
 }
 
 /**
@@ -85,26 +110,54 @@ function wordsIn(q: string | undefined, plotNoHidden: Set<number>, ...more: SQL[
  * (survey.submissions.changed_labels, indexed; the change report still checks the label of each change), where a survey with a new
  * shape has its Shape row.
  */
-async function surveyWords(tx: Tx, q: string | undefined, plotNoHidden: Set<number>, changes: boolean): Promise<SQL> {
+async function surveyWords(
+  tx: Tx,
+  q: string | undefined,
+  plotNoHidden: Set<number>,
+  changes: boolean,
+): Promise<SQL> {
   const like = likeOf(q);
   if (like === null) return sql`TRUE`;
   const words = q!.trim();
-  const number = /^#?\d{1,15}$/.test(words) ? Number(words.replace('#', '')) : null;
+  const number = /^#?\d{1,15}$/.test(words)
+    ? Number(words.replace('#', ''))
+    : null;
   // The words name the Shape row (it is made from the survey's shapes, so no stored label holds it).
-  const shape = changes && words.length > SHORT_SEARCH && 'shape'.includes(words.toLowerCase());
+  const shape =
+    changes &&
+    words.length > SHORT_SEARCH &&
+    'shape'.includes(words.toLowerCase());
   // Short words: the numbers exactly and the names, not the labels (see SHORT_SEARCH).
   const long = words.length > SHORT_SEARCH;
   const parts = [
-    ...(number === null ? [] : [sql`SELECT s.submission_id FROM survey.submissions s WHERE s.submission_id = ${number}`]),
+    ...(number === null
+      ? []
+      : [
+          sql`SELECT s.submission_id FROM survey.submissions s WHERE s.submission_id = ${number}`,
+        ]),
     sql`SELECT s.submission_id FROM survey.submissions s WHERE ${plotNoMatch(sql`s.plot_no`, words, like)} AND s.layer_id <> ALL(${layerIdList([...plotNoHidden])})`,
     sql`SELECT s.submission_id FROM survey.submissions s JOIN gis.layers fl ON fl.layer_id = s.layer_id
           JOIN gis.datasets fd ON fd.dataset_id = fl.dataset_id WHERE fd.name ILIKE ${like}`,
     sql`SELECT s.submission_id FROM survey.submissions s JOIN auth.users su ON su.user_id = s.user_id WHERE su.full_name ILIKE ${like}`,
-    ...(changes && long ? [sql`SELECT s.submission_id FROM survey.submissions s WHERE s.changed_labels ILIKE ${like}`] : []),
-    ...(shape ? [sql`SELECT s.submission_id FROM survey.submissions s WHERE s.new_geometry IS NOT NULL`] : []),
+    ...(changes && long
+      ? [
+          sql`SELECT s.submission_id FROM survey.submissions s WHERE s.changed_labels ILIKE ${like}`,
+        ]
+      : []),
+    ...(shape
+      ? [
+          sql`SELECT s.submission_id FROM survey.submissions s WHERE s.new_geometry IS NOT NULL`,
+        ]
+      : []),
   ];
-  const labels = wordsIn(q, plotNoHidden, ...(changes && long ? [sql`s.changed_labels`] : []));
-  const inline = shape ? sql`(${labels} OR s.new_geometry IS NOT NULL)` : labels;
+  const labels = wordsIn(
+    q,
+    plotNoHidden,
+    ...(changes && long ? [sql`s.changed_labels`] : []),
+  );
+  const inline = shape
+    ? sql`(${labels} OR s.new_geometry IS NOT NULL)`
+    : labels;
   const ids = await foundIds(tx, parts, SPARSE_SURVEYS);
   return ids === null ? inline : idIn(sql`s.submission_id`, ids);
 }
@@ -129,8 +182,15 @@ export class SurveyReportsService {
   }
 
   /** A surveyor reports on their own surveys; someone who may approve at a place reports on everyone's there. */
-  private changeWhere(actor: Actor, q: Partial<SubmissionQueryDto>, field?: string): SQL {
-    const where: SQL[] = [seesRow(actor.userId, 's.user_id'), sql`(c.value ->> 'changed')::boolean`];
+  private changeWhere(
+    actor: Actor,
+    q: Partial<SubmissionQueryDto>,
+    field?: string,
+  ): SQL {
+    const where: SQL[] = [
+      seesRow(actor.userId, 's.user_id'),
+      sql`(c.value ->> 'changed')::boolean`,
+    ];
     if (q.status) where.push(sql`s.status = ${q.status}`);
     if (q.schemeCd !== undefined) where.push(sql`s.scheme_cd = ${q.schemeCd}`);
     if (q.userId !== undefined) where.push(sql`s.user_id = ${q.userId}`);
@@ -181,7 +241,10 @@ export class SurveyReportsService {
    * out the surveys of files they may not see on the map, `fields` a changed field of a column hidden from them, and
    * `plotNoHidden` are the layers whose plot number is hidden.
    */
-  private async masks(tx: Tx, client: ClientInfo): Promise<{ files: SQL; fields: SQL; plotNoHidden: Set<number> }> {
+  private async masks(
+    tx: Tx,
+    client: ClientInfo,
+  ): Promise<{ files: SQL; fields: SQL; plotNoHidden: Set<number> }> {
     const masks = await surveyMasks(tx, this.access, client);
     return {
       files: sql`s.layer_id <> ALL(${layerIdList(masks.denied)})`,
@@ -191,20 +254,46 @@ export class SurveyReportsService {
   }
 
   /** Rows of a layer whose plot number is hidden show no number. */
-  private withoutHiddenNo<T extends Record<string, unknown>>(rows: T[], plotNoHidden: Set<number>): T[] {
-    return plotNoHidden.size ? rows.map((row) => (plotNoHidden.has(row['layerId'] as number) ? { ...row, plotNo: null } : row)) : rows;
+  private withoutHiddenNo<T extends Record<string, unknown>>(
+    rows: T[],
+    plotNoHidden: Set<number>,
+  ): T[] {
+    return plotNoHidden.size
+      ? rows.map((row) =>
+          plotNoHidden.has(row['layerId'] as number)
+            ? { ...row, plotNo: null }
+            : row,
+        )
+      : rows;
   }
 
   /** Plot changes of a layer whose plot number is hidden name no numbers before or after (as many dashes as plots). */
-  private withoutHiddenNumbers<T extends Record<string, unknown>>(rows: T[], plotNoHidden: Set<number>): T[] {
-    const dashes = (list: unknown) => (Array.isArray(list) ? list.map(() => '–') : list);
+  private withoutHiddenNumbers<T extends Record<string, unknown>>(
+    rows: T[],
+    plotNoHidden: Set<number>,
+  ): T[] {
+    const dashes = (list: unknown) =>
+      Array.isArray(list) ? list.map(() => '–') : list;
     return plotNoHidden.size
-      ? rows.map((row) => (plotNoHidden.has(row['layerId'] as number) ? { ...row, before: dashes(row['before']), after: dashes(row['after']) } : row))
+      ? rows.map((row) =>
+          plotNoHidden.has(row['layerId'] as number)
+            ? {
+                ...row,
+                before: dashes(row['before']),
+                after: dashes(row['after']),
+              }
+            : row,
+        )
       : rows;
   }
 
   /** One row per changed field, with who, when, where, device and review. */
-  changes(actor: Actor, client: ClientInfo, q: SubmissionQueryDto, field?: string) {
+  changes(
+    actor: Actor,
+    client: ClientInfo,
+    q: SubmissionQueryDto,
+    field?: string,
+  ) {
     const rights = this.rights(client);
     return this.access.tx(actor, client, async (tx) => {
       const masks = await this.masks(tx, client);
@@ -212,9 +301,18 @@ export class SurveyReportsService {
         AND ${wordsIn(q.q, masks.plotNoHidden, sql`c.value ->> 'label'`)}
         AND ${await surveyWords(tx, q.q, masks.plotNoHidden, true)}`;
       const [{ rows }, { rows: total }] = await Promise.all([
-        tx.execute<Record<string, unknown>>(this.changeRows(rights, where, q.pageSize, (q.page - 1) * q.pageSize)).then((result) => ({
-          rows: this.withoutHiddenNo(result.rows, masks.plotNoHidden),
-        })),
+        tx
+          .execute<Record<string, unknown>>(
+            this.changeRows(
+              rights,
+              where,
+              q.pageSize,
+              (q.page - 1) * q.pageSize,
+            ),
+          )
+          .then((result) => ({
+            rows: this.withoutHiddenNo(result.rows, masks.plotNoHidden),
+          })),
         tx.execute<{ n: number }>(sql`
           WITH ${rights}
           SELECT count(*)::int AS n FROM (
@@ -230,37 +328,86 @@ export class SurveyReportsService {
    * The change report as CSV, streamed (survey.EXPORT at every place it covers is checked row by row through survey.VIEW +
    * EXPORT). Counted first: an export over CSV_MAX_ROWS is refused before anything is read.
    */
-  changesCsv(actor: Actor, client: ClientInfo, q: SubmissionQueryDto, field?: string): Promise<Readable> {
+  changesCsv(
+    actor: Actor,
+    client: ClientInfo,
+    q: SubmissionQueryDto,
+    field?: string,
+  ): Promise<Readable> {
     const rights = this.rights(client);
-    return streamCsv<Record<string, unknown>>((work) => this.access.tx(actor, client, work), async (tx) => {
-      const masks = await this.masks(tx, client);
-      const where = sql`${this.changeWhere(actor, q, field)} AND a.can_export AND ${masks.files} AND ${masks.fields}
+    return streamCsv<Record<string, unknown>>(
+      (work) => this.access.tx(actor, client, work),
+      async (tx) => {
+        const masks = await this.masks(tx, client);
+        const where = sql`${this.changeWhere(actor, q, field)} AND a.can_export AND ${masks.files} AND ${masks.fields}
         AND ${wordsIn(q.q, masks.plotNoHidden, sql`c.value ->> 'label'`)}
         AND ${await surveyWords(tx, q.q, masks.plotNoHidden, true)}`;
-      const { rows: counted } = await tx.execute<{ n: number }>(sql`
+        const { rows: counted } = await tx.execute<{ n: number }>(sql`
         WITH ${rights}
         SELECT count(*)::int AS n FROM (
           SELECT 1 FROM survey.submissions s ${CHANGE_KEYS}
             JOIN gis.layers l ON l.layer_id = s.layer_id JOIN gis.datasets d ON d.dataset_id = l.dataset_id
             JOIN access a ON a.node = d.scheme_cd WHERE ${where} LIMIT ${CSV_MAX_ROWS + 1}) capped`);
-      exportSize(counted[0]!.n);
-      await this.access.event(client, actor, 'EXPORT', 'SURVEY_CHANGES_EXPORTED', 'SUCCESS', { rows: counted[0]!.n, filters: { ...q, field } }, tx);
-      const columns = ['submissionId', 'fileName', 'surveyType', 'zoneName', 'schemeName', 'villageName', 'featureId', 'plotNo', 'label', 'old', 'new', 'surveyor', 'receivedAt',
-        'deviceTime', 'lat', 'lon', 'mapLat', 'mapLon', 'distanceM', 'inside', 'channel', 'appVersion', 'photos', 'flags', 'status',
-        'reviewer', 'reviewedAt', 'reviewChannel'];
-      return {
-        header: columns,
-        queries: [this.changeRows(rights, where, CSV_MAX_ROWS, 0)],
-        cells: (row) => {
-          const shown = this.withoutHiddenNo([row], masks.plotNoHidden)[0]!;
-          return columns.map((column) => shown[column]);
-        },
-      };
-    });
+        exportSize(counted[0]!.n);
+        await this.access.event(
+          client,
+          actor,
+          'EXPORT',
+          'SURVEY_CHANGES_EXPORTED',
+          'SUCCESS',
+          { rows: counted[0]!.n, filters: { ...q, field } },
+          tx,
+        );
+        const columns = [
+          'submissionId',
+          'fileName',
+          'surveyType',
+          'zoneName',
+          'schemeName',
+          'villageName',
+          'featureId',
+          'plotNo',
+          'label',
+          'old',
+          'new',
+          'surveyor',
+          'receivedAt',
+          'deviceTime',
+          'lat',
+          'lon',
+          'mapLat',
+          'mapLon',
+          'distanceM',
+          'inside',
+          'channel',
+          'appVersion',
+          'photos',
+          'flags',
+          'status',
+          'reviewer',
+          'reviewedAt',
+          'reviewChannel',
+        ];
+        return {
+          header: columns,
+          queries: [this.changeRows(rights, where, CSV_MAX_ROWS, 0)],
+          cells: (row) => {
+            const shown = this.withoutHiddenNo([row], masks.plotNoHidden)[0]!;
+            return columns.map((column) => shown[column]);
+          },
+        };
+      },
+    );
   }
 
-  private plotChangeRows(rights: SQL, where: SQL, limit: number, offset: number) {
-    const area = (g: string) => `round(ST_Area(${g}::geography)::numeric, 1)::float8`;
+  private plotChangeRows(
+    rights: SQL,
+    where: SQL,
+    limit: number,
+    offset: number,
+  ) {
+    const area = (g: string) =>
+      `round(ST_Area(${g}::geography)::numeric, 1)::float8`;
     return sql`
       WITH ${rights}
       SELECT s.submission_id::int AS "submissionId", c.change, s.layer_id::int AS "layerId", s.feature_id::float8 AS "featureId",
@@ -287,7 +434,10 @@ export class SurveyReportsService {
 
   /** The new, divided and joined plots the caller may see (a surveyor: her own), with the page's filters. */
   private plotChangeWhere(actor: Actor, q: PlotChangesQueryDto): SQL {
-    const where: SQL[] = [sql`s.kind IN ('NEW_PLOT', 'SPLIT', 'MERGE')`, seesRow(actor.userId, 's.user_id')];
+    const where: SQL[] = [
+      sql`s.kind IN ('NEW_PLOT', 'SPLIT', 'MERGE')`,
+      seesRow(actor.userId, 's.user_id'),
+    ];
     if (q.change) where.push(sql`c.change = ${q.change}`);
     if (q.status) where.push(sql`s.status = ${q.status}`);
     if (q.schemeCd !== undefined) where.push(sql`s.scheme_cd = ${q.schemeCd}`);
@@ -304,8 +454,18 @@ export class SurveyReportsService {
       const { files, plotNoHidden } = await this.masks(tx, client);
       const where = sql`${this.plotChangeWhere(actor, q)} AND ${files} AND ${await surveyWords(tx, q.q, plotNoHidden, false)}`;
       const [{ rows }, { rows: total }] = await Promise.all([
-        tx.execute<Record<string, unknown>>(this.plotChangeRows(rights, where, q.pageSize, (q.page - 1) * q.pageSize))
-          .then((result) => ({ rows: this.withoutHiddenNumbers(result.rows, plotNoHidden) })),
+        tx
+          .execute<Record<string, unknown>>(
+            this.plotChangeRows(
+              rights,
+              where,
+              q.pageSize,
+              (q.page - 1) * q.pageSize,
+            ),
+          )
+          .then((result) => ({
+            rows: this.withoutHiddenNumbers(result.rows, plotNoHidden),
+          })),
         tx.execute<{ n: number }>(sql`
           WITH ${rights}
           SELECT count(*)::int AS n FROM (SELECT 1 FROM survey.submissions s ${PLOT_CHANGE_FROM} WHERE ${where} LIMIT ${COUNT_CAP + 1}) capped`),
@@ -315,37 +475,80 @@ export class SurveyReportsService {
   }
 
   /** The plot changes as CSV, streamed (only from places where the caller may export; counted first like the change report). */
-  plotChangesCsv(actor: Actor, client: ClientInfo, q: PlotChangesQueryDto): Promise<Readable> {
+  plotChangesCsv(
+    actor: Actor,
+    client: ClientInfo,
+    q: PlotChangesQueryDto,
+  ): Promise<Readable> {
     const rights = this.rights(client);
-    return streamCsv<Record<string, unknown>>((work) => this.access.tx(actor, client, work), async (tx) => {
-      const { files, plotNoHidden } = await this.masks(tx, client);
-      const where = sql`${this.plotChangeWhere(actor, q)} AND a.can_export AND ${files} AND ${await surveyWords(tx, q.q, plotNoHidden, false)}`;
-      const { rows: counted } = await tx.execute<{ n: number }>(sql`
+    return streamCsv<Record<string, unknown>>(
+      (work) => this.access.tx(actor, client, work),
+      async (tx) => {
+        const { files, plotNoHidden } = await this.masks(tx, client);
+        const where = sql`${this.plotChangeWhere(actor, q)} AND a.can_export AND ${files} AND ${await surveyWords(tx, q.q, plotNoHidden, false)}`;
+        const { rows: counted } = await tx.execute<{ n: number }>(sql`
         WITH ${rights}
         SELECT count(*)::int AS n FROM (SELECT 1 FROM survey.submissions s ${PLOT_CHANGE_FROM} WHERE ${where} LIMIT ${CSV_MAX_ROWS + 1}) capped`);
-      exportSize(counted[0]!.n);
-      await this.access.event(client, actor, 'EXPORT', 'SURVEY_PLOT_CHANGES_EXPORTED', 'SUCCESS', { rows: counted[0]!.n, filters: q }, tx);
-      const columns = ['submissionId', 'change', 'fileName', 'surveyType', 'zoneName', 'schemeName', 'villageName', 'before', 'after', 'areaBefore', 'areasAfter',
-        'surveyor', 'receivedAt', 'status', 'reviewer', 'reviewedAt'];
-      return {
-        header: columns,
-        queries: [this.plotChangeRows(rights, where, CSV_MAX_ROWS, 0)],
-        cells: (row) => {
-          const shown = this.withoutHiddenNumbers([row], plotNoHidden)[0]!;
-          return columns.map((column) => (Array.isArray(shown[column]) ? (shown[column] as unknown[]).join(' / ') : shown[column]));
-        },
-      };
-    });
+        exportSize(counted[0]!.n);
+        await this.access.event(
+          client,
+          actor,
+          'EXPORT',
+          'SURVEY_PLOT_CHANGES_EXPORTED',
+          'SUCCESS',
+          { rows: counted[0]!.n, filters: q },
+          tx,
+        );
+        const columns = [
+          'submissionId',
+          'change',
+          'fileName',
+          'surveyType',
+          'zoneName',
+          'schemeName',
+          'villageName',
+          'before',
+          'after',
+          'areaBefore',
+          'areasAfter',
+          'surveyor',
+          'receivedAt',
+          'status',
+          'reviewer',
+          'reviewedAt',
+        ];
+        return {
+          header: columns,
+          queries: [this.plotChangeRows(rights, where, CSV_MAX_ROWS, 0)],
+          cells: (row) => {
+            const shown = this.withoutHiddenNumbers([row], plotNoHidden)[0]!;
+            return columns.map((column) =>
+              Array.isArray(shown[column])
+                ? (shown[column] as unknown[]).join(' / ')
+                : shown[column],
+            );
+          },
+        };
+      },
+    );
   }
 
   /**
    * Per surveyor per day: first sign-in, sign-ins, last activity, submissions, flagged, approved, returned or rejected. Newest
    * day first, a page at a time; `q` keeps the surveyors whose name holds the words.
    */
-  activity(actor: Actor, client: ClientInfo, from: string, to: string, q: Pick<ActivityQueryDto, 'q' | 'page' | 'pageSize'>) {
+  activity(
+    actor: Actor,
+    client: ClientInfo,
+    from: string,
+    to: string,
+    q: Pick<ActivityQueryDto, 'q' | 'page' | 'pageSize'>,
+  ) {
     const like = likeOf(q.q);
     return this.access.tx(actor, client, async (tx) => {
-      const { rows } = await tx.execute<Record<string, unknown> & { total: number }>(sql`
+      const { rows } = await tx.execute<
+        Record<string, unknown> & { total: number }
+      >(sql`
         WITH ${this.rights(client)},
         mine AS (
           SELECT s.user_id, s.received_at, s.flags, s.status FROM survey.submissions s
@@ -375,13 +578,29 @@ export class SurveyReportsService {
          ORDER BY w.day DESC, u.full_name, w.user_id
          LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`);
       // A page past the end has no row to carry the count: count again without the page.
-      const total = rows[0]?.total ?? (q.page > 1 ? await this.activityCount(tx, actor, client, from, to, like) : 0);
-      return { rows: rows.map(({ total: _total, ...row }) => row), total, page: q.page, pageSize: q.pageSize };
+      const total =
+        rows[0]?.total ??
+        (q.page > 1
+          ? await this.activityCount(tx, actor, client, from, to, like)
+          : 0);
+      return {
+        rows: rows.map(({ total: _total, ...row }) => row),
+        total,
+        page: q.page,
+        pageSize: q.pageSize,
+      };
     });
   }
 
   /** How many surveyor-days the activity report has, for a page asked past its end. */
-  private async activityCount(tx: Tx, actor: Actor, client: ClientInfo, from: string, to: string, like: string | null): Promise<number> {
+  private async activityCount(
+    tx: Tx,
+    actor: Actor,
+    client: ClientInfo,
+    from: string,
+    to: string,
+    like: string | null,
+  ): Promise<number> {
     const { rows } = await tx.execute<{ n: number }>(sql`
       WITH ${this.rights(client)}
       SELECT count(DISTINCT (s.user_id, (s.received_at AT TIME ZONE 'Asia/Kolkata')::date))::int AS n
@@ -428,24 +647,32 @@ export class SurveyReportsService {
     if (q.userId !== undefined) where.push(sql`l.user_id = ${q.userId}`);
     if (q.from) where.push(sql`l.occurred_at >= ${q.from}::timestamptz`);
     if (q.to) where.push(sql`l.occurred_at < ${q.to}::timestamptz`);
-    return this.access.forAdmin(actor, client, 'survey_log.VIEW', async (tx) => {
-      if (like !== null) {
-        // Words that few rows hold are found first, through their indexes; words that many rows hold (a person's name,
-        // an event) are checked on the way down the newest-first log, which meets a page of them at once. Which of the two
-        // is asked first, for at most SPARSE_SEARCH rows.
-        const ids = await foundIds(tx, this.logMatches(q.q!, like), SPARSE_SEARCH);
-        if (ids !== null) {
-          where.push(idIn(sql`l.log_id`, ids));
-        } else {
-          where.push(sql`(l.event ILIKE ${like} OR l.reason ILIKE ${like}
+    return this.access.forAdmin(
+      actor,
+      client,
+      'survey_log.VIEW',
+      async (tx) => {
+        if (like !== null) {
+          // Words that few rows hold are found first, through their indexes; words that many rows hold (a person's name,
+          // an event) are checked on the way down the newest-first log, which meets a page of them at once. Which of the two
+          // is asked first, for at most SPARSE_SEARCH rows.
+          const ids = await foundIds(
+            tx,
+            this.logMatches(q.q!, like),
+            SPARSE_SEARCH,
+          );
+          if (ids !== null) {
+            where.push(idIn(sql`l.log_id`, ids));
+          } else {
+            where.push(sql`(l.event ILIKE ${like} OR l.reason ILIKE ${like}
                          OR l.user_id IN (SELECT lu.user_id FROM auth.users lu WHERE lu.full_name ILIKE ${like}))`);
+          }
         }
-      }
-      const filter = sql.join(where, sql` AND `);
-      const [{ rows }, { rows: total }] = await Promise.all([
-        // The page is chosen first (only the log and the rights); its names are read for its rows alone, not for every
-        // row skipped on the way to a deep page.
-        tx.execute(sql`
+        const filter = sql.join(where, sql` AND `);
+        const [{ rows }, { rows: total }] = await Promise.all([
+          // The page is chosen first (only the log and the rights); its names are read for its rows alone, not for every
+          // row skipped on the way to a deep page.
+          tx.execute(sql`
           WITH ${people},
           page AS (
             SELECT l.log_id FROM survey.log l
@@ -460,12 +687,13 @@ export class SurveyReportsService {
             LEFT JOIN auth.users u ON u.user_id = l.user_id
             LEFT JOIN master.roles ro ON ro.role_id = l.role_id
            ORDER BY l.log_id DESC`),
-        tx.execute<{ n: number }>(sql`
+          tx.execute<{ n: number }>(sql`
           WITH ${people}
           SELECT count(*)::int AS n FROM (SELECT 1 FROM survey.log l WHERE ${filter} LIMIT ${COUNT_CAP + 1}) capped`),
-      ]);
-      return { rows, total: total[0]!.n, page: q.page, pageSize: q.pageSize };
-    });
+        ]);
+        return { rows, total: total[0]!.n, page: q.page, pageSize: q.pageSize };
+      },
+    );
   }
 
   /**
@@ -474,11 +702,17 @@ export class SurveyReportsService {
    * log_reason_trgm, log_user, log_submission).
    */
   private logMatches(q: string, like: string): SQL[] {
-    const number = /^#?\d{1,15}$/.test(q.trim()) ? Number(q.trim().replace('#', '')) : null;
+    const number = /^#?\d{1,15}$/.test(q.trim())
+      ? Number(q.trim().replace('#', ''))
+      : null;
     return [
       sql`SELECT l.log_id FROM survey.log l WHERE l.event ILIKE ${like} OR l.reason ILIKE ${like}`,
       sql`SELECT l.log_id FROM survey.log l JOIN auth.users lu ON lu.user_id = l.user_id WHERE lu.full_name ILIKE ${like}`,
-      ...(number === null ? [] : [sql`SELECT l.log_id FROM survey.log l WHERE l.submission_id = ${number}`]),
+      ...(number === null
+        ? []
+        : [
+            sql`SELECT l.log_id FROM survey.log l WHERE l.submission_id = ${number}`,
+          ]),
     ];
   }
 }

@@ -1,9 +1,14 @@
 import { BlockList, isIP } from 'node:net';
 
 /** Whether an address is inside one of the configured networks ("10.0.0.0/8,::1/128"). An unreadable entry is a start-up error. */
-export function trustedNetworks(cidrs: string): (ip: string | undefined) => boolean {
+export function trustedNetworks(
+  cidrs: string,
+): (ip: string | undefined) => boolean {
   const list = new BlockList();
-  for (const entry of cidrs.split(',').map((part) => part.trim()).filter(Boolean)) {
+  for (const entry of cidrs
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)) {
     const [address, prefix] = entry.split('/');
     const family = isIP(address ?? '');
     if (!family) {

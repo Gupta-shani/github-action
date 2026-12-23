@@ -71,20 +71,16 @@ export class RoleAssignmentsService {
     client: ClientInfo,
     q: AssignmentListQuery,
   ): Promise<Page<AssignmentRow>> {
-    return this.admin.run(
-      actor,
-      client,
-      'role_assignment.VIEW',
-      async (tx) => {
-        const inStatus = sql`(ra.valid_during @> now()) = ${q.status === 'ACTIVE'}`;
-        const shown = sql`
+    return this.admin.run(actor, client, 'role_assignment.VIEW', async (tx) => {
+      const inStatus = sql`(ra.valid_during @> now()) = ${q.status === 'ACTIVE'}`;
+      const shown = sql`
           SELECT DISTINCT ra.user_id FROM master.role_assignments ra
             JOIN auth.users u ON u.user_id = ra.user_id
             JOIN master.roles r ON r.role_id = ra.role_id
            WHERE ${inStatus} AND ${coversUser(sql`ra.user_id`)}
              ${q.userId === undefined ? sql`` : sql`AND ra.user_id = ${q.userId}`}
              AND ${matches(q.q, sql`u.full_name`, sql`u.username`, sql`r.role_name`, sql`r.role_code`)}`;
-        const { rows } = await tx.execute<AssignmentRow>(sql`
+      const { rows } = await tx.execute<AssignmentRow>(sql`
         WITH page AS (
           SELECT u.user_id, u.full_name FROM auth.users u WHERE u.user_id IN (${shown})
            ORDER BY u.full_name, u.user_id LIMIT ${q.limit} OFFSET ${q.offset})
@@ -99,43 +95,37 @@ export class RoleAssignmentsService {
           JOIN auth.users g ON g.user_id = ra.granted_by
          WHERE ${inStatus}
          ORDER BY p.full_name, p.user_id, lower(ra.valid_during) DESC, ra.assignment_id DESC`);
-        const { rows: counted } = await tx.execute<{ n: number }>(
-          sql`SELECT count(*)::int AS n FROM (${shown} LIMIT ${COUNT_CAP + 1}) capped`,
-        );
-        return { rows, total: counted[0]!.n };
-      },
-    );
+      const { rows: counted } = await tx.execute<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM (${shown} LIMIT ${COUNT_CAP + 1}) capped`,
+      );
+      return { rows, total: counted[0]!.n };
+    });
   }
 
   /** What the form offers: the users who can be given a role, and the active roles with what each allows. */
   options(actor: Actor, client: ClientInfo): Promise<Options> {
-    return this.admin.run(
-      actor,
-      client,
-      'role_assignment.VIEW',
-      async (tx) => {
-        const users = await tx.execute<Options['users'][number]>(sql`
+    return this.admin.run(actor, client, 'role_assignment.VIEW', async (tx) => {
+      const users = await tx.execute<Options['users'][number]>(sql`
         SELECT user_id::int AS id, full_name AS name, username FROM auth.users
          WHERE status IN ('ACTIVE','PENDING') AND ${coversUser(sql`user_id`)} ORDER BY full_name, user_id`);
-        const roles = await tx.execute<Options['roles'][number]>(sql`
+      const roles = await tx.execute<Options['roles'][number]>(sql`
         SELECT r.role_id::int AS id, r.role_code AS code, r.role_name AS name,
                COALESCE((SELECT array_agg(m.mapping_code ORDER BY m.mapping_code)
                            FROM master.role_resource_mapping rm
                            JOIN master.resource_action_mapping m ON m.resource_action_mapping_id = rm.resource_action_mapping_id AND m.is_active
                           WHERE rm.role_id = r.role_id), '{}') AS permissions
           FROM master.roles r WHERE r.is_active ORDER BY r.role_name, r.role_id`);
-        const names = await tx.execute<
-          Pick<Options, 'resourceNames' | 'actionNames'>
-        >(sql`
+      const names = await tx.execute<
+        Pick<Options, 'resourceNames' | 'actionNames'>
+      >(sql`
         SELECT (SELECT COALESCE(jsonb_object_agg(resource_code, resource_name), '{}'::jsonb) FROM master.resources) AS "resourceNames",
                (SELECT COALESCE(jsonb_object_agg(action_code, action_name), '{}'::jsonb) FROM master.actions) AS "actionNames"`);
-        return {
-          users: users.rows,
-          roles: roles.rows,
-          ...names.rows[0]!,
-        };
-      },
-    );
+      return {
+        users: users.rows,
+        roles: roles.rows,
+        ...names.rows[0]!,
+      };
+    });
   }
 
   /** Gives the role now. It works where the user is placed on the Access management screen. Nobody gives a role stronger than their own. */
@@ -200,7 +190,10 @@ export class RoleAssignmentsService {
       client,
       'role_assignment.UPDATE',
       async (tx) => {
-        const { rows } = await tx.execute<{ userId: number; roleId: number }>(sql`
+        const { rows } = await tx.execute<{
+          userId: number;
+          roleId: number;
+        }>(sql`
         SELECT user_id::int AS "userId", role_id::int AS "roleId" FROM master.role_assignments
          WHERE assignment_id = ${id} AND valid_during @> now() FOR UPDATE`);
         if (!rows[0]) {

@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { COUNT_CAP, ListQuery, matches, paged } from './list-page.js';
 
-const text = (query: unknown): string => JSON.stringify((query as { queryChunks: unknown[] }).queryChunks);
+const text = (query: unknown): string =>
+  JSON.stringify((query as { queryChunks: unknown[] }).queryChunks);
 const query = (raw: object) => plainToInstance(ListQuery, raw);
 
 describe('ListQuery', () => {
@@ -18,7 +19,9 @@ describe('ListQuery', () => {
   it('refuses more than 100 rows, a negative start and a start past the count', () => {
     expect(validateSync(query({ limit: '101' }))).toHaveLength(1);
     expect(validateSync(query({ offset: '-1' }))).toHaveLength(1);
-    expect(validateSync(query({ offset: String(COUNT_CAP + 1) }))).toHaveLength(1);
+    expect(validateSync(query({ offset: String(COUNT_CAP + 1) }))).toHaveLength(
+      1,
+    );
     expect(validateSync(query({ limit: '100', offset: '50' }))).toEqual([]);
   });
 });
@@ -35,12 +38,20 @@ describe('matches', () => {
 describe('paged', () => {
   it('reads one page in the given order and counts the whole list to one past the cap', async () => {
     const answers = [[{ id: 1 }], [{ n: 31 }]];
-    const execute = vi.fn(async (_query: unknown) => ({ rows: answers.shift() ?? [] }));
-    const page = await paged({ execute } as never, sql`SELECT u.id`, sql`FROM auth.users u WHERE TRUE`, sql`u.id DESC`, {
-      q: '',
-      limit: 10,
-      offset: 20,
-    });
+    const execute = vi.fn(async (_query: unknown) => ({
+      rows: answers.shift() ?? [],
+    }));
+    const page = await paged(
+      { execute } as never,
+      sql`SELECT u.id`,
+      sql`FROM auth.users u WHERE TRUE`,
+      sql`u.id DESC`,
+      {
+        q: '',
+        limit: 10,
+        offset: 20,
+      },
+    );
     expect(page).toEqual({ rows: [{ id: 1 }], total: 31 });
     const [rows, count] = execute.mock.calls.map((call) => text(call[0]));
     expect(rows).toContain('ORDER BY');

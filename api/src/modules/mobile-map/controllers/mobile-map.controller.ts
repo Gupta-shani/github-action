@@ -1,4 +1,12 @@
-import { Controller, Get, Headers, Param, ParseIntPipe, Req, Res } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Headers,
+  Param,
+  ParseIntPipe,
+  Req,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { Client, type ClientInfo } from '../../auth/decorators/client-info.js';
 import type { AuthenticatedRequest } from '../../auth/guards/session-auth.guard.js';
@@ -33,6 +41,10 @@ export class MobileMapController {
     @Res() reply: FastifyReply,
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
-    return sendCached(reply, await this.map.scheme(user, client, schemeCd), ifNoneMatch);
+    return sendCached(
+      reply,
+      await this.map.scheme(user, client, schemeCd),
+      ifNoneMatch,
+    );
   }
 }

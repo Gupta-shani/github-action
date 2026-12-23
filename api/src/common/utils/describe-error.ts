@@ -1,7 +1,17 @@
 /** Fields node-postgres puts on a database error. */
-const PG_FIELDS = ['code', 'detail', 'hint', 'table', 'column', 'constraint', 'where'] as const;
+const PG_FIELDS = [
+  'code',
+  'detail',
+  'hint',
+  'table',
+  'column',
+  'constraint',
+  'where',
+] as const;
 
-type Described = Error & { query?: unknown } & Partial<Record<(typeof PG_FIELDS)[number], unknown>>;
+type Described = Error & { query?: unknown } & Partial<
+    Record<(typeof PG_FIELDS)[number], unknown>
+  >;
 
 /**
  * An error as it should be read in the log. Drizzle wraps a database error as "Failed query: <sql> params: <values>"
@@ -14,11 +24,17 @@ export function describeError(error: unknown): string {
     return String(error);
   }
   const chain: Described[] = [];
-  for (let e: unknown = error; e instanceof Error && chain.length < 5; e = e.cause) {
+  for (
+    let e: unknown = error;
+    e instanceof Error && chain.length < 5;
+    e = e.cause
+  ) {
     chain.push(e);
   }
   const root = chain[chain.length - 1]!;
-  const lines = [`${root.name}: ${root.message}${typeof root.code === 'string' ? ` (postgres ${root.code})` : ''}`];
+  const lines = [
+    `${root.name}: ${root.message}${typeof root.code === 'string' ? ` (postgres ${root.code})` : ''}`,
+  ];
   for (const e of chain) {
     if (typeof e.query === 'string') {
       lines.push(`  query: ${e.query.replace(/\s+/g, ' ')}`);
@@ -26,13 +42,16 @@ export function describeError(error: unknown): string {
     for (const field of PG_FIELDS) {
       if (e !== root || field !== 'code') {
         const value = e[field];
-        if (typeof value === 'string' && value) lines.push(`  ${field}: ${value}`);
+        if (typeof value === 'string' && value)
+          lines.push(`  ${field}: ${value}`);
       }
     }
     if (e !== root && typeof e.query !== 'string') {
       lines.push(`  via ${e.name}: ${e.message}`);
     }
   }
-  lines.push(...(error.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line)));
+  lines.push(
+    ...(error.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line)),
+  );
   return lines.join('\n');
 }

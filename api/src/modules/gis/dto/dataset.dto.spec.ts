@@ -6,7 +6,8 @@ const base = { name: 'Roads', nodeCd: '10' };
 const errors = (raw: Record<string, string>) =>
   formFields(DatasetDto, raw).then(
     () => [],
-    (error: { getResponse(): { message: string[] } }) => error.getResponse().message,
+    (error: { getResponse(): { message: string[] } }) =>
+      error.getResponse().message,
   );
 
 describe('DatasetDto villageIds', () => {
@@ -18,12 +19,20 @@ describe('DatasetDto villageIds', () => {
 
   it('needs at least one village, and says only that when there is none', async () => {
     expect(await errors(base)).toEqual(['Choose at least one village']);
-    expect(await errors({ ...base, villageIds: '' })).toEqual(['Choose at least one village']);
+    expect(await errors({ ...base, villageIds: '' })).toEqual([
+      'Choose at least one village',
+    ]);
   });
 
   it('refuses anything but distinct positive whole numbers', async () => {
-    expect((await errors({ ...base, villageIds: '7,x' })).length).toBeGreaterThan(0);
-    expect((await errors({ ...base, villageIds: '7,7' })).length).toBeGreaterThan(0);
-    expect((await errors({ ...base, villageIds: '0' })).length).toBeGreaterThan(0);
+    expect(
+      (await errors({ ...base, villageIds: '7,x' })).length,
+    ).toBeGreaterThan(0);
+    expect(
+      (await errors({ ...base, villageIds: '7,7' })).length,
+    ).toBeGreaterThan(0);
+    expect((await errors({ ...base, villageIds: '0' })).length).toBeGreaterThan(
+      0,
+    );
   });
 });

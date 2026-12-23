@@ -58,7 +58,9 @@ export class AssignmentListQuery extends ListQuery {
 
 /** A page of the access review; `unused` keeps the users who have not signed in for STALE_DAYS days, or never. */
 export class AccessReviewQuery extends ListQuery {
-  @Transform(({ value }: { value: unknown }) => value === 'true' || value === true)
+  @Transform(
+    ({ value }: { value: unknown }) => value === 'true' || value === true,
+  )
   @IsOptional()
   @IsBoolean()
   unused = false;

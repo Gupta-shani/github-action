@@ -3,7 +3,8 @@ import type { Database } from '../../../db/db.module.js';
 import type { ClientInfo } from '../decorators/client-info.js';
 
 export type AuditOutcome = 'SUCCESS' | 'DENIED' | 'FAILURE';
-export type AuditCategory = 'AUTH' | 'DECISION' | 'DATA' | 'EXPORT' | 'ADMIN' | 'SYSTEM';
+export type AuditCategory =
+  'AUTH' | 'DECISION' | 'DATA' | 'EXPORT' | 'ADMIN' | 'SYSTEM';
 
 /** The outcomes of the events written for each request still being answered, so the request log does not write a second one. */
 const written = new Map<string, AuditOutcome[]>();
@@ -27,7 +28,10 @@ export async function writeEvent(
                               ${client.ip ?? null}::inet, ${who.userId ?? null}::bigint, ${who.sessionId ?? null}::uuid,
                               ${client.requestId}::uuid, ${client.userAgent ?? null}::text, ${client.forwardedFor ?? null}::text)
                          FROM (SELECT set_config('audit.screen', ${client.screen ?? ''}, true)) screen`);
-  written.set(client.requestId, [...(written.get(client.requestId) ?? []), outcome]);
+  written.set(client.requestId, [
+    ...(written.get(client.requestId) ?? []),
+    outcome,
+  ]);
   if (written.size > MAX_WRITTEN) {
     written.delete(written.keys().next().value!);
   }

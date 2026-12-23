@@ -42,14 +42,17 @@ const UNIQUE_MESSAGE: Record<string, string> = {
   users_username_key: 'That username is already in use',
   users_email_key: 'That email is already in use',
   users_employee_code_key: 'That employee code is already in use',
-  uq_users_active_mobile: 'That mobile number is already used by another active user',
+  uq_users_active_mobile:
+    'That mobile number is already used by another active user',
 };
 
 export const uniqueMessage = (error: unknown): string => {
   const constraint = [error, (error as { cause?: unknown })?.cause]
     .map((e) => (e as { constraint?: string } | null)?.constraint)
     .find(Boolean);
-  return (constraint && UNIQUE_MESSAGE[constraint]) || 'That value is already in use';
+  return (
+    (constraint && UNIQUE_MESSAGE[constraint]) || 'That value is already in use'
+  );
 };
 
 /** A refusal of the administration (outside the area, above one's own role ...): answered 403 and audited as ADMIN_DENIED with the reason. */

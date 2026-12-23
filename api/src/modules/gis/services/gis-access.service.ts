@@ -13,7 +13,11 @@ import {
 import type { Actor } from '../../auth/services/admin-transaction.service.js';
 import type { Tx } from '../../auth/services/auth-audit.service.js';
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
-import { type AuditCategory, type AuditOutcome, writeEvent } from '../../auth/utils/audit-event.js';
+import {
+  type AuditCategory,
+  type AuditOutcome,
+  writeEvent,
+} from '../../auth/utils/audit-event.js';
 import { trustedNetworks } from '../../../common/utils/trusted-network.js';
 import type { Env } from '../../../config/env.js';
 import { APP_DB, type Database } from '../../../db/db.module.js';
@@ -27,7 +31,9 @@ export type GisPermission =
   | 'gis_style.UPDATE';
 
 /** Permissions about no place, decided by the role alone. */
-export type GisAdminPermission = 'gis_basemap.UPDATE' | `gis_village.${'VIEW' | 'CREATE' | 'UPDATE' | 'DELETE'}`;
+export type GisAdminPermission =
+  | 'gis_basemap.UPDATE'
+  | `gis_village.${'VIEW' | 'CREATE' | 'UPDATE' | 'DELETE'}`;
 
 /** Survey permissions. survey.* and survey_review_mode.* are about a place (the plot's file); the form and the log are not. */
 export type SurveyPermission =
@@ -136,7 +142,11 @@ export class GisAccess {
     return this.access.decideEach(
       tx,
       permission,
-      datasets.map((dataset) => ({ key: dataset.key, nodeCd: dataset.nodeCd, resource: resourceAttributes(dataset) })),
+      datasets.map((dataset) => ({
+        key: dataset.key,
+        nodeCd: dataset.nodeCd,
+        resource: resourceAttributes(dataset),
+      })),
       this.trusted(client.ip),
     );
   }
@@ -210,7 +220,13 @@ export class GisAccess {
       return await this.tx(actor, client, async (tx) => {
         let decision: Decision | undefined;
         for (const permission of wanted) {
-          decision = await this.access.decide(tx, permission, null, {}, this.trusted(client.ip));
+          decision = await this.access.decide(
+            tx,
+            permission,
+            null,
+            {},
+            this.trusted(client.ip),
+          );
           if (decision.allowed) return work(tx);
         }
         refusal = decision!;
@@ -225,8 +241,19 @@ export class GisAccess {
   }
 
   /** RBAC and policies for a permission at a place (a node; null = about no place), inside a transaction opened with tx(). */
-  decideAt(tx: Tx, client: ClientInfo, permission: SurveyPermission, nodeCd: number | null): Promise<Decision> {
-    return this.access.decide(tx, permission, nodeCd, {}, this.trusted(client.ip));
+  decideAt(
+    tx: Tx,
+    client: ClientInfo,
+    permission: SurveyPermission,
+    nodeCd: number | null,
+  ): Promise<Decision> {
+    return this.access.decide(
+      tx,
+      permission,
+      nodeCd,
+      {},
+      this.trusted(client.ip),
+    );
   }
 
   /** Words a refusal for the user: which rule stopped them, when it was a policy. */

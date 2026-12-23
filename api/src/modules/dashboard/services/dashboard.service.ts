@@ -7,7 +7,12 @@ import {
   GisAccess,
 } from '../../gis/services/gis-access.service.js';
 import { madeId } from '../../survey/services/submissions.service.js';
-import { FILE_PLACES, PLOT_NO, placeRights, seesRow } from '../../survey/survey-place.js';
+import {
+  FILE_PLACES,
+  PLOT_NO,
+  placeRights,
+  seesRow,
+} from '../../survey/survey-place.js';
 import { hiddenColumns, hidesPlotNo } from '../../survey/visible-layers.js';
 
 export interface DashboardData {
@@ -59,7 +64,9 @@ const SURVEY_ROWS = 20_000;
 export const VILLAGES_GROUP = 'villages';
 
 /** Where the session works: the person's places from Access management, or the one place chosen in the header. */
-const ANCHORS = sql.raw(`SELECT node_cd, node_level FROM master.session_places()`);
+const ANCHORS = sql.raw(
+  `SELECT node_cd, node_level FROM master.session_places()`,
+);
 
 /**
  * What the dashboard shows, limited to the person's own places and everything below them: the zones and projects there,
@@ -131,7 +138,12 @@ export class DashboardService {
              GROUP BY p.project_cd`)
         : { rows: [] };
       const surveys = ids.length
-        ? await tx.execute<DashboardData['surveys'][number] & { name: string; layerId: number } & Record<string, unknown>>(sql`
+        ? await tx.execute<
+            DashboardData['surveys'][number] & {
+              name: string;
+              layerId: number;
+            } & Record<string, unknown>
+          >(sql`
             WITH ${placeRights(env, FILE_PLACES)}
             SELECT s.submission_id::text AS id, s.scheme_cd::text AS project, s.user_id::text AS user, u.full_name AS name,
                    s.layer_id || ':' || COALESCE(s.feature_id, ${madeId('s.submission_id')}) AS feature,
@@ -155,7 +167,9 @@ export class DashboardService {
       const truncated = surveys.rows.length > SURVEY_ROWS;
       const rows = surveys.rows.slice(0, SURVEY_ROWS);
       const surveyors = new Map(rows.map((row) => [row.user, row.name]));
-      const registered = await tx.execute<DashboardData['registered'][number]>(sql`
+      const registered = await tx.execute<
+        DashboardData['registered'][number]
+      >(sql`
         WITH anchors AS (${ANCHORS})
         SELECT DISTINCT da.user_id::text AS user, da.node_cd::text AS node, da.node_level::int AS level
           FROM master.data_assignment da
@@ -171,25 +185,53 @@ export class DashboardService {
                               AND m.mapping_code = 'survey.CREATE' AND m.is_active
                         WHERE ra.user_id = da.user_id AND ra.valid_during @> now())`);
       // A plot number hidden from the person on the map (mask_columns) stays hidden on the dashboard.
-      const hidden = await hiddenColumns(tx, this.access, client, [...new Set(rows.map((row) => row.layerId))]);
+      const hidden = await hiddenColumns(tx, this.access, client, [
+        ...new Set(rows.map((row) => row.layerId)),
+      ]);
       const byId = new Map(stats.rows.map((row) => [row.id, row]));
       const zones = new Map(places.rows.map((row) => [row.zone, row.zoneName]));
       const place = (id: string) => {
-        const { failedFiles = 0, features = 0, lat = null, lon = null } = byId.get(id) ?? {};
+        const {
+          failedFiles = 0,
+          features = 0,
+          lat = null,
+          lon = null,
+        } = byId.get(id) ?? {};
         return { failedFiles, features, lat, lon };
       };
       return {
         zones: [
-          ...[...zones].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
-          ...(villages.rows.length ? [{ id: VILLAGES_GROUP, name: 'Villages' }] : []),
+          ...[...zones]
+            .map(([id, name]) => ({ id, name }))
+            .sort((a, b) => a.name.localeCompare(b.name)),
+          ...(villages.rows.length
+            ? [{ id: VILLAGES_GROUP, name: 'Villages' }]
+            : []),
         ],
         projects: [
-          ...places.rows.filter((row) => row.project).map((row) => ({ id: row.project!, zone: row.zone, name: row.projectName!, ...place(row.project!) })),
-          ...villages.rows.map((row) => ({ id: row.id, zone: VILLAGES_GROUP, name: row.name, ...place(row.id) })),
+          ...places.rows
+            .filter((row) => row.project)
+            .map((row) => ({
+              id: row.project!,
+              zone: row.zone,
+              name: row.projectName!,
+              ...place(row.project!),
+            })),
+          ...villages.rows.map((row) => ({
+            id: row.id,
+            zone: VILLAGES_GROUP,
+            name: row.name,
+            ...place(row.id),
+          })),
         ].sort((a, b) => a.name.localeCompare(b.name)),
         surveys: rows.map(({ name: _name, layerId, ...survey }) =>
-          hidesPlotNo(hidden.get(layerId) ?? []) ? { ...survey, plotNo: null } : survey),
-        surveyors: [...surveyors].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+          hidesPlotNo(hidden.get(layerId) ?? [])
+            ? { ...survey, plotNo: null }
+            : survey,
+        ),
+        surveyors: [...surveyors]
+          .map(([id, name]) => ({ id, name }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
         registered: registered.rows,
         truncated,
       };

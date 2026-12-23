@@ -38,10 +38,22 @@ import type { LoginOtpDto } from '../dto/login-otp.dto.js';
 import type { PasswordOtpRequestDto } from '../dto/password-otp-request.dto.js';
 import type { SelectAssignmentDto } from '../dto/select-assignment.dto.js';
 import type { SwitchSessionDto } from '../dto/switch-session.dto.js';
-import type { ChangeMobileDto, MobileOtpRequestDto } from '../../profile/dto/profile.dto.js';
+import type {
+  ChangeMobileDto,
+  MobileOtpRequestDto,
+} from '../../profile/dto/profile.dto.js';
 import { maskMobile, normalizeMobile } from '../utils/mobile.js';
-import { OTP_TTL_SECONDS, RESEND_SECONDS, type OtpCheck, OtpService } from './otp.service.js';
-import { hashPassword, needsRehash, verifyPassword } from '../utils/password.js';
+import {
+  OTP_TTL_SECONDS,
+  RESEND_SECONDS,
+  type OtpCheck,
+  OtpService,
+} from './otp.service.js';
+import {
+  hashPassword,
+  needsRehash,
+  verifyPassword,
+} from '../utils/password.js';
 import { passwordViolation } from '../utils/password-policy.js';
 import {
   type Channel,
@@ -54,7 +66,13 @@ export type LoginResult =
   | { status: 'SELECT'; selectionToken: string; assignments: Assignment[] }
   | { status: 'RESET_REQUIRED' }
   /** Sign-in, step two: the OTP sent to the registered mobile (every sign-in, web and app). */
-  | { status: 'OTP'; otpToken: string; mobileHint: string; expiresInSeconds: number; resendInSeconds: number };
+  | {
+      status: 'OTP';
+      otpToken: string;
+      mobileHint: string;
+      expiresInSeconds: number;
+      resendInSeconds: number;
+    };
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
@@ -62,7 +80,9 @@ const SELECTION_TOKEN_SECONDS = 120;
 const PASSWORD_HISTORY_DEPTH = 5;
 
 /** PENDING (an OTP already sent, still unused) only comes back for sign-in, which uses it; anywhere else it means wait. */
-const otpRefusal = (reason: 'PENDING' | 'COOLDOWN' | 'LIMIT' | 'SEND_FAILED') =>
+const otpRefusal = (
+  reason: 'PENDING' | 'COOLDOWN' | 'LIMIT' | 'SEND_FAILED',
+) =>
   reason === 'SEND_FAILED'
     ? new ServiceUnavailableException(
         'The OTP could not be sent. Try again in a moment.',
@@ -132,7 +152,12 @@ export class AuthService {
         'No valid mobile number is registered for this account, so the sign-in OTP cannot be sent. Contact the administrator.',
       );
     }
-    const issued = await this.otp.issue(user.userId, mobile, 'login', isLocalClient(client));
+    const issued = await this.otp.issue(
+      user.userId,
+      mobile,
+      'login',
+      isLocalClient(client),
+    );
     if (issued.status === 'PENDING') {
       // Signed in again within the minute: the OTP already sent goes on working, and no new SMS is sent.
       await this.audit.record(client, 'LOGIN_OTP_PENDING', 'SUCCESS', {
@@ -178,7 +203,8 @@ export class AuthService {
     channel: Channel = 'WEB',
   ): Promise<LoginResult> {
     const userId = await this.otp.owner(otpToken);
-    if (userId === null) return this.loginOtpFailed(client, undefined, { outcome: 'EXPIRED' });
+    if (userId === null)
+      return this.loginOtpFailed(client, undefined, { outcome: 'EXPIRED' });
     // Deactivated, locked or told to change the password in the minutes between the two steps: checked before the OTP,
     // so it is not used up.
     const [row] = await this.db
@@ -186,27 +212,45 @@ export class AuthService {
       .from(users)
       .innerJoin(credentials, eq(credentials.userId, users.userId))
       .where(and(eq(users.userId, userId), eq(users.status, 'ACTIVE')));
-    const locked = !!row?.credential.lockedUntil && row.credential.lockedUntil > new Date();
+    const locked =
+      !!row?.credential.lockedUntil && row.credential.lockedUntil > new Date();
     if (!row || locked) {
-      await this.audit.record(client, 'LOGIN_OTP_FAILED', 'FAILURE', { userId, detail: { reason: row ? 'LOCKED' : 'INACTIVE' } });
+      await this.audit.record(client, 'LOGIN_OTP_FAILED', 'FAILURE', {
+        userId,
+        detail: { reason: row ? 'LOCKED' : 'INACTIVE' },
+      });
       throw new UnauthorizedException('Invalid credentials');
     }
     if (row.credential.mustReset) {
-      await this.audit.record(client, 'LOGIN_DENIED', 'DENIED', { userId, detail: { reason: 'PASSWORD_RESET_REQUIRED' } });
+      await this.audit.record(client, 'LOGIN_DENIED', 'DENIED', {
+        userId,
+        detail: { reason: 'PASSWORD_RESET_REQUIRED' },
+      });
       return { status: 'RESET_REQUIRED' };
     }
     const check = await this.otp.verify(otpToken, userId, otp, false, 'login');
-    if (check.outcome !== 'OK') return this.loginOtpFailed(client, userId, check);
+    if (check.outcome !== 'OK')
+      return this.loginOtpFailed(client, userId, check);
     await this.audit.transaction(client, userId, async (tx) => {
-      await tx.update(credentials).set({ lastLoginAt: new Date() }).where(eq(credentials.userId, userId));
+      await tx
+        .update(credentials)
+        .set({ lastLoginAt: new Date() })
+        .where(eq(credentials.userId, userId));
     });
     return this.afterProof(row.user, client, device, channel);
   }
 
-  private async loginOtpFailed(client: ClientInfo, userId: number | undefined, check: Exclude<OtpCheck, { outcome: 'OK' }>): Promise<never> {
+  private async loginOtpFailed(
+    client: ClientInfo,
+    userId: number | undefined,
+    check: Exclude<OtpCheck, { outcome: 'OK' }>,
+  ): Promise<never> {
     await this.audit.record(client, 'LOGIN_OTP_FAILED', 'FAILURE', {
       userId,
-      detail: check.outcome === 'WRONG' ? { reason: check.outcome, triesLeft: check.triesLeft } : { reason: check.outcome },
+      detail:
+        check.outcome === 'WRONG'
+          ? { reason: check.outcome, triesLeft: check.triesLeft }
+          : { reason: check.outcome },
     });
     throw new BadRequestException(otpMessage(check));
   }
@@ -283,7 +327,10 @@ export class AuthService {
     const available = await this.available(userId, assignmentId);
     // A token from before the latest password change or reset belongs to a sign-in that change was meant to end.
     const passwordSetAt = available?.user.passwordSetAt;
-    if (passwordSetAt && (payload.iat ?? 0) < Math.floor(passwordSetAt.getTime() / 1000)) {
+    if (
+      passwordSetAt &&
+      (payload.iat ?? 0) < Math.floor(passwordSetAt.getTime() / 1000)
+    ) {
       await this.audit.record(client, 'LOGIN_SELECT_DENIED', 'DENIED', {
         userId,
         detail: { reason: 'PASSWORD_CHANGED_SINCE', assignmentId },
@@ -332,7 +379,9 @@ export class AuthService {
   ): Promise<Granted> {
     const [available, places] = await Promise.all([
       this.available(userId, assignmentId),
-      placeId === null ? null : this.db.execute<Place>(placesOf(userId, placeId)),
+      placeId === null
+        ? null
+        : this.db.execute<Place>(placesOf(userId, placeId)),
     ]);
     const place = places?.rows[0];
     if (!available || (placeId !== null && !place)) {
@@ -345,7 +394,10 @@ export class AuthService {
     }
     // The audit names the place the new session works in.
     const { user, assignment } = available;
-    const named = { ...assignment, nodeName: place?.name ?? assignment.nodeName };
+    const named = {
+      ...assignment,
+      nodeName: place?.name ?? assignment.nodeName,
+    };
     return this.sessions.grant(user, named, client, device, false, 'WEB', {
       sessionId,
       placeId,
@@ -378,7 +430,12 @@ export class AuthService {
       );
     }
 
-    const issued = await this.otp.issue(user.userId, mobile, 'password', isLocalClient(client));
+    const issued = await this.otp.issue(
+      user.userId,
+      mobile,
+      'password',
+      isLocalClient(client),
+    );
     if (issued.status !== 'SENT') {
       await this.audit.record(client, 'PASSWORD_OTP_NOT_SENT', 'DENIED', {
         userId: user.userId,
@@ -460,7 +517,11 @@ export class AuthService {
     userId: number,
     { mobile, currentPassword }: MobileOtpRequestDto,
     client: ClientInfo,
-  ): Promise<{ otpToken: string; mobileHint: string; expiresInSeconds: number }> {
+  ): Promise<{
+    otpToken: string;
+    mobileHint: string;
+    expiresInSeconds: number;
+  }> {
     const [me] = await this.db
       .select({ username: users.username, mobile: users.mobile })
       .from(users)
@@ -469,7 +530,12 @@ export class AuthService {
       throw new UnauthorizedException();
     }
     try {
-      await this.authenticate(me.username, currentPassword, 'change-mobile', client);
+      await this.authenticate(
+        me.username,
+        currentPassword,
+        'change-mobile',
+        client,
+      );
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw new BadRequestException(
@@ -484,13 +550,26 @@ export class AuthService {
     const [taken] = await this.db
       .select({ id: users.userId })
       .from(users)
-      .where(and(eq(users.mobile, mobile), eq(users.status, 'ACTIVE'), ne(users.userId, userId)))
+      .where(
+        and(
+          eq(users.mobile, mobile),
+          eq(users.status, 'ACTIVE'),
+          ne(users.userId, userId),
+        ),
+      )
       .limit(1);
     if (taken) {
-      throw new ConflictException('That mobile number is already used by another active user');
+      throw new ConflictException(
+        'That mobile number is already used by another active user',
+      );
     }
 
-    const issued = await this.otp.issue(userId, mobile, 'mobile', isLocalClient(client));
+    const issued = await this.otp.issue(
+      userId,
+      mobile,
+      'mobile',
+      isLocalClient(client),
+    );
     if (issued.status !== 'SENT') {
       await this.audit.record(client, 'MOBILE_OTP_NOT_SENT', 'DENIED', {
         userId,
@@ -502,7 +581,11 @@ export class AuthService {
       userId,
       detail: { mobile: maskMobile(mobile), reference: issued.reference },
     });
-    return { otpToken: issued.token, mobileHint: maskMobile(mobile), expiresInSeconds: OTP_TTL_SECONDS };
+    return {
+      otpToken: issued.token,
+      mobileHint: maskMobile(mobile),
+      expiresInSeconds: OTP_TTL_SECONDS,
+    };
   }
 
   /**
@@ -514,23 +597,37 @@ export class AuthService {
     { otpToken, otp }: ChangeMobileDto,
     client: ClientInfo,
   ): Promise<{ mobile: string }> {
-    const check = await this.otp.verify(otpToken, actor.userId, otp, false, 'mobile');
+    const check = await this.otp.verify(
+      otpToken,
+      actor.userId,
+      otp,
+      false,
+      'mobile',
+    );
     if (check.outcome !== 'OK') {
       await this.audit.record(client, 'MOBILE_OTP_FAILED', 'FAILURE', {
         userId: actor.userId,
-        detail: check.outcome === 'WRONG' ? { reason: check.outcome, triesLeft: check.triesLeft } : { reason: check.outcome },
+        detail:
+          check.outcome === 'WRONG'
+            ? { reason: check.outcome, triesLeft: check.triesLeft }
+            : { reason: check.outcome },
       });
       throw new BadRequestException(otpMessage(check));
     }
     try {
       return await this.audit.transaction(client, actor.userId, async (tx) => {
-        await tx.execute(sql`SELECT master.begin_request(${actor.sessionId}::uuid, ${client.requestId}::uuid)`);
+        await tx.execute(
+          sql`SELECT master.begin_request(${actor.sessionId}::uuid, ${client.requestId}::uuid)`,
+        );
         const [before] = await tx
           .select({ mobile: users.mobile })
           .from(users)
           .where(eq(users.userId, actor.userId))
           .for('update');
-        await tx.update(users).set({ mobile: check.mobile }).where(eq(users.userId, actor.userId));
+        await tx
+          .update(users)
+          .set({ mobile: check.mobile })
+          .where(eq(users.userId, actor.userId));
         await this.audit.record(
           client,
           'MOBILE_CHANGED',
@@ -538,7 +635,10 @@ export class AuthService {
           {
             userId: actor.userId,
             sessionId: actor.sessionId,
-            detail: { from: before?.mobile ? maskMobile(before.mobile) : null, to: maskMobile(check.mobile) },
+            detail: {
+              from: before?.mobile ? maskMobile(before.mobile) : null,
+              to: maskMobile(check.mobile),
+            },
           },
           tx,
         );
@@ -547,7 +647,9 @@ export class AuthService {
     } catch (error) {
       // Someone else took the number between the OTP and now.
       if (isUniqueViolation(error)) {
-        throw new ConflictException('That mobile number is already used by another active user');
+        throw new ConflictException(
+          'That mobile number is already used by another active user',
+        );
       }
       throw error;
     }
@@ -575,7 +677,8 @@ export class AuthService {
       .from(users)
       .where(eq(users.username, username))
       .limit(1);
-    const mobile = user?.status === 'ACTIVE' ? normalizeMobile(user.mobile) : null;
+    const mobile =
+      user?.status === 'ACTIVE' ? normalizeMobile(user.mobile) : null;
     if (!user || !mobile) {
       const reason = !user
         ? 'UNKNOWN_USER'
@@ -595,10 +698,15 @@ export class AuthService {
       mobile,
       (reference) =>
         reference === null
-          ? this.audit.record(client, 'PASSWORD_RESET_OTP_NOT_SENT', 'FAILURE', {
-              userId: user.userId,
-              detail: { reason: 'SEND_FAILED' },
-            })
+          ? this.audit.record(
+              client,
+              'PASSWORD_RESET_OTP_NOT_SENT',
+              'FAILURE',
+              {
+                userId: user.userId,
+                detail: { reason: 'SEND_FAILED' },
+              },
+            )
           : this.audit.record(client, 'PASSWORD_RESET_OTP_SENT', 'SUCCESS', {
               userId: user.userId,
               detail: { mobile: maskMobile(mobile), reference },
@@ -655,7 +763,11 @@ export class AuthService {
         userId: user.userId,
         detail:
           check.outcome === 'WRONG'
-            ? { reason: check.outcome, triesLeft: check.triesLeft, via: 'reset' }
+            ? {
+                reason: check.outcome,
+                triesLeft: check.triesLeft,
+                via: 'reset',
+              }
             : { reason: check.outcome, via: 'reset' },
       });
       throw new BadRequestException(otpMessage(check));
@@ -758,7 +870,13 @@ export class AuthService {
     if (!row) {
       await verifyPassword(password, DUMMY_HASH);
       // No username: what was typed may be a password, typed into the wrong box.
-      await this.recordFailure(client, undefined, 'UNKNOWN_USER', via, undefined);
+      await this.recordFailure(
+        client,
+        undefined,
+        'UNKNOWN_USER',
+        via,
+        undefined,
+      );
       throw new UnauthorizedException('Invalid credentials');
     }
     const { userId } = row.user;
@@ -777,10 +895,15 @@ export class AuthService {
         .where(
           and(
             eq(credentials.userId, userId),
-            or(isNull(credentials.lockedUntil), lte(credentials.lockedUntil, sql`now()`)),
+            or(
+              isNull(credentials.lockedUntil),
+              lte(credentials.lockedUntil, sql`now()`),
+            ),
           ),
         )
-        .returning({ locked: sql<boolean>`${credentials.lockedUntil} > now()` }),
+        .returning({
+          locked: sql<boolean>`${credentials.lockedUntil} > now()`,
+        }),
     );
     // A locked account still costs one hash check, so the time taken does not tell it apart.
     const passwordValid = await verifyPassword(
@@ -796,7 +919,14 @@ export class AuthService {
           : null;
     if (reason) {
       const lockedNow = reason === 'BAD_PASSWORD' && attempt!.locked;
-      await this.recordFailure(client, username, reason, via, userId, lockedNow);
+      await this.recordFailure(
+        client,
+        username,
+        reason,
+        via,
+        userId,
+        lockedNow,
+      );
       throw new UnauthorizedException('Invalid credentials');
     }
     // A hash of the old format or a lower cost is replaced now that the password is known (unless it changed meanwhile).
@@ -811,7 +941,12 @@ export class AuthService {
         await tx
           .update(credentials)
           .set({ passwordHash: rehashed })
-          .where(and(eq(credentials.userId, userId), eq(credentials.passwordHash, oldHash)));
+          .where(
+            and(
+              eq(credentials.userId, userId),
+              eq(credentials.passwordHash, oldHash),
+            ),
+          );
       }
     });
     return row;
@@ -840,7 +975,10 @@ export class AuthService {
         client,
         'LOGIN_FAILED',
         'FAILURE',
-        { userId, detail: { ...(username !== undefined && { username }), reason, via } },
+        {
+          userId,
+          detail: { ...(username !== undefined && { username }), reason, via },
+        },
         tx,
       );
     });

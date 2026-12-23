@@ -1,8 +1,19 @@
-import { Controller, Get, HttpException, HttpStatus, Param, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpException,
+  HttpStatus,
+  Param,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { RateLimitGuard } from '../../auth/guards/rate-limit.guard.js';
-import { EXPORT_RETRY_SECONDS, ExportService } from '../services/export.service.js';
+import {
+  EXPORT_RETRY_SECONDS,
+  ExportService,
+} from '../services/export.service.js';
 
 /**
  * Where a one-time download link leads. No access token here, because the browser opens the link itself as an ordinary
@@ -18,7 +29,10 @@ export class DownloadsController {
   @Get(':ticket')
   async download(@Param('ticket') ticket: string, @Res() reply: FastifyReply) {
     const file = await this.exports.redeem(ticket).catch((error: unknown) => {
-      if (error instanceof HttpException && error.getStatus() === HttpStatus.TOO_MANY_REQUESTS) {
+      if (
+        error instanceof HttpException &&
+        error.getStatus() === HttpStatus.TOO_MANY_REQUESTS
+      ) {
         reply.header('Retry-After', EXPORT_RETRY_SECONDS);
       }
       throw error;
@@ -28,7 +42,10 @@ export class DownloadsController {
     }
     return reply
       .header('Content-Type', file.contentType)
-      .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`)
+      .header(
+        'Content-Disposition',
+        `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      )
       .send(file.stream);
   }
 }

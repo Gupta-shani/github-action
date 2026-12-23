@@ -42,7 +42,10 @@ export class MobileAuthService {
     return this.answer(await this.auth.login(dto, client));
   }
 
-  async loginOtp(dto: MobileLoginOtpDto, client: ClientInfo): Promise<MobileLoginResult> {
+  async loginOtp(
+    dto: MobileLoginOtpDto,
+    client: ClientInfo,
+  ): Promise<MobileLoginResult> {
     return this.answer(await this.auth.loginOtp(dto, client, 'MOBILE'));
   }
 

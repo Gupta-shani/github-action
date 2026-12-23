@@ -89,20 +89,15 @@ export class RolesService {
 
   /** Everything a role can be allowed to do: each active action of each active resource. */
   permissions(actor: Actor, client: ClientInfo): Promise<Permission[]> {
-    return this.admin.run(
-      actor,
-      client,
-      'role_admin.VIEW',
-      async (tx) => {
-        const { rows } = await tx.execute<Permission>(sql`
+    return this.admin.run(actor, client, 'role_admin.VIEW', async (tx) => {
+      const { rows } = await tx.execute<Permission>(sql`
         SELECT m.mapping_code AS code, re.resource_code AS resource, re.resource_name AS "resourceName", a.action_code AS action, a.action_name AS "actionName"
           FROM master.resource_action_mapping m
           JOIN master.resources re ON re.resource_id = m.resource_id AND re.is_active
           JOIN master.actions a ON a.action_id = m.action_id AND a.is_active
          WHERE m.is_active ORDER BY re.resource_code, a.action_id`);
-        return rows;
-      },
-    );
+      return rows;
+    });
   }
 
   create(
@@ -110,27 +105,22 @@ export class RolesService {
     client: ClientInfo,
     dto: CreateRoleDto,
   ): Promise<{ id: number }> {
-    return this.admin.run(
-      actor,
-      client,
-      'role_admin.CREATE',
-      async (tx) => {
-        const { rows } = await tx.execute<{ id: number }>(sql`
+    return this.admin.run(actor, client, 'role_admin.CREATE', async (tx) => {
+      const { rows } = await tx.execute<{ id: number }>(sql`
         INSERT INTO master.roles (role_code, role_name, description, is_active)
         VALUES (${dto.code}, ${dto.name}, ${dto.description ?? null}, ${dto.active})
         ON CONFLICT (role_code) DO NOTHING RETURNING role_id::int AS id`);
-        if (!rows[0]) {
-          throw new ConflictException('A role with this code already exists');
-        }
-        await this.setPermissions(tx, actor, rows[0].id, dto.permissions);
-        await this.admin.record(tx, actor, client, 'ROLE_CREATED', {
-          roleId: rows[0].id,
-          code: dto.code,
-          permissions: dto.permissions,
-        });
-        return rows[0];
-      },
-    );
+      if (!rows[0]) {
+        throw new ConflictException('A role with this code already exists');
+      }
+      await this.setPermissions(tx, actor, rows[0].id, dto.permissions);
+      await this.admin.record(tx, actor, client, 'ROLE_CREATED', {
+        roleId: rows[0].id,
+        code: dto.code,
+        permissions: dto.permissions,
+      });
+      return rows[0];
+    });
   }
 
   update(
@@ -139,23 +129,18 @@ export class RolesService {
     id: number,
     dto: RoleDto,
   ): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'role_admin.UPDATE',
-      async (tx) => {
-        await this.lockEditable(tx, id, actor);
-        await tx.execute(sql`
+    return this.admin.run(actor, client, 'role_admin.UPDATE', async (tx) => {
+      await this.lockEditable(tx, id, actor);
+      await tx.execute(sql`
         UPDATE master.roles SET role_name = ${dto.name}, description = ${dto.description ?? null}, is_active = ${dto.active}
          WHERE role_id = ${id}`);
-        await this.setPermissions(tx, actor, id, dto.permissions);
-        await this.admin.record(tx, actor, client, 'ROLE_UPDATED', {
-          roleId: id,
-          active: dto.active,
-          permissions: dto.permissions,
-        });
-      },
-    );
+      await this.setPermissions(tx, actor, id, dto.permissions);
+      await this.admin.record(tx, actor, client, 'ROLE_UPDATED', {
+        roleId: id,
+        active: dto.active,
+        permissions: dto.permissions,
+      });
+    });
   }
 
   /** The users in the person's area who hold the role now, with where each works: by name, a page at a time. */
@@ -165,56 +150,46 @@ export class RolesService {
     id: number,
     q: ListQuery,
   ): Promise<Page<RoleUser>> {
-    return this.admin.run(
-      actor,
-      client,
-      'role_admin.VIEW',
-      async (tx) => {
-        const { rows: role } = await tx.execute(
-          sql`SELECT 1 FROM master.roles WHERE role_id = ${id}`,
-        );
-        if (!role[0]) {
-          throw new NotFoundException('Role not found');
-        }
-        return paged<RoleUser>(
-          tx,
-          sql`
+    return this.admin.run(actor, client, 'role_admin.VIEW', async (tx) => {
+      const { rows: role } = await tx.execute(
+        sql`SELECT 1 FROM master.roles WHERE role_id = ${id}`,
+      );
+      if (!role[0]) {
+        throw new NotFoundException('Role not found');
+      }
+      return paged<RoleUser>(
+        tx,
+        sql`
         SELECT ra.assignment_id::int AS "assignmentId", u.full_name AS "userName", u.username, ${places} AS "places",
                ${iso(sql`lower(ra.valid_during)`)} AS "from", ${iso(sql`upper(ra.valid_during)`)} AS until`,
-          sql`
+        sql`
           FROM master.role_assignments ra
           JOIN auth.users u ON u.user_id = ra.user_id
          WHERE ra.role_id = ${id} AND ra.valid_during @> now() AND ${coversUser(sql`ra.user_id`)}
            AND ${matches(q.q, sql`u.full_name`, sql`u.username`)}`,
-          sql`u.full_name, ra.assignment_id`,
-          q,
-        );
-      },
-    );
+        sql`u.full_name, ra.assignment_id`,
+        q,
+      );
+    });
   }
 
   /** Only a role nothing points at can go. Its permissions go with it. */
   remove(actor: Actor, client: ClientInfo, id: number): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'role_admin.DELETE',
-      async (tx) => {
-        await this.lockEditable(tx, id, actor);
-        const { rows } = await tx.execute(sql`
+    return this.admin.run(actor, client, 'role_admin.DELETE', async (tx) => {
+      await this.lockEditable(tx, id, actor);
+      const { rows } = await tx.execute(sql`
         SELECT 1 WHERE EXISTS (SELECT 1 FROM master.role_assignments WHERE role_id = ${id})
                     OR EXISTS (SELECT 1 FROM master.policies WHERE role_id = ${id})`);
-        if (rows[0]) {
-          throw new ConflictException(
-            'This role was given to users or is used by a policy. Make it inactive instead',
-          );
-        }
-        await tx.execute(sql`DELETE FROM master.roles WHERE role_id = ${id}`);
-        await this.admin.record(tx, actor, client, 'ROLE_DELETED', {
-          roleId: id,
-        });
-      },
-    );
+      if (rows[0]) {
+        throw new ConflictException(
+          'This role was given to users or is used by a policy. Make it inactive instead',
+        );
+      }
+      await tx.execute(sql`DELETE FROM master.roles WHERE role_id = ${id}`);
+      await this.admin.record(tx, actor, client, 'ROLE_DELETED', {
+        roleId: id,
+      });
+    });
   }
 
   /** Holds the role until the transaction ends. A system role is refused, and so is a role the person holds: nobody widens their own access. */

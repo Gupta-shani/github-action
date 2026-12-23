@@ -8,7 +8,9 @@ import { type SQL, sql } from 'drizzle-orm';
 const GLOBAL = sql`(SELECT master.admin_is_global())`;
 
 /** The user of the row works only at places inside the person's area (a user placed nowhere is in every area). */
-export const coversUser = (userId: SQL): SQL => sql`(${GLOBAL} OR master.admin_covers_user(${userId}))`;
+export const coversUser = (userId: SQL): SQL =>
+  sql`(${GLOBAL} OR master.admin_covers_user(${userId}))`;
 
 /** The place of the row is inside the person's area. */
-export const coversNode = (nodeCd: SQL): SQL => sql`(${GLOBAL} OR master.admin_covers_node(${nodeCd}))`;
+export const coversNode = (nodeCd: SQL): SQL =>
+  sql`(${GLOBAL} OR master.admin_covers_node(${nodeCd}))`;

@@ -23,7 +23,12 @@ describe('session cookie of a tab', () => {
   });
 
   it('refuses a malformed tab id', () => {
-    for (const tab of ['short', `${TAB}x`, 'AbCdEfGhIjKlMnOpQrSt;=', [TAB, TAB]]) {
+    for (const tab of [
+      'short',
+      `${TAB}x`,
+      'AbCdEfGhIjKlMnOpQrSt;=',
+      [TAB, TAB],
+    ]) {
       expect(sessionCookieName(request({}, tab))).toBeNull();
     }
   });

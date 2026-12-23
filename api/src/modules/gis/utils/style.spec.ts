@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { type LayerAttribute, type LayerStyle, defaultStyle, maskStyle, styleAttributes, validateStyle } from './style.js';
+import {
+  type LayerAttribute,
+  type LayerStyle,
+  defaultStyle,
+  maskStyle,
+  styleAttributes,
+  validateStyle,
+} from './style.js';
 
 const attributes: LayerAttribute[] = [
   { name: 'district', type: 'string', count: 10, distinct: 3, top: [] },
-  { name: 'population', type: 'number', count: 10, distinct: 10, min: 1, max: 900, top: [] },
+  {
+    name: 'population',
+    type: 'number',
+    count: 10,
+    distinct: 10,
+    min: 1,
+    max: 900,
+    top: [],
+  },
 ];
 const base = () => defaultStyle('POLYGON', 1);
 
@@ -16,24 +31,47 @@ describe('validateStyle', () => {
   });
 
   it('drops keys it does not know, so nothing unchecked is stored', () => {
-    const stored = validateStyle({ ...base(), onclick: 'alert(1)', symbol: { ...base().symbol, extra: '<script>' } }, attributes);
+    const stored = validateStyle(
+      {
+        ...base(),
+        onclick: 'alert(1)',
+        symbol: { ...base().symbol, extra: '<script>' },
+      },
+      attributes,
+    );
     expect(JSON.stringify(stored)).not.toContain('alert');
     expect(JSON.stringify(stored)).not.toContain('script');
   });
 
   it('refuses a colour that is not a hex colour', () => {
-    expect(() => validateStyle({ ...base(), symbol: { ...base().symbol, fillColor: 'url(javascript:1)' } }, attributes)).toThrow(/colour/);
+    expect(() =>
+      validateStyle(
+        {
+          ...base(),
+          symbol: { ...base().symbol, fillColor: 'url(javascript:1)' },
+        },
+        attributes,
+      ),
+    ).toThrow(/colour/);
   });
 
   it('refuses an attribute the layer does not have', () => {
-    const style = { ...base(), renderer: { type: 'categorized', attribute: 'nope', categories: [] } };
+    const style = {
+      ...base(),
+      renderer: { type: 'categorized', attribute: 'nope', categories: [] },
+    };
     expect(() => validateStyle(style, attributes)).toThrow(/no attribute/);
   });
 
   it('refuses classes on an attribute that is not a number', () => {
     const style = {
       ...base(),
-      renderer: { type: 'graduated', attribute: 'district', method: 'equal', classes: [{ min: 0, max: 1, label: 'a', symbol: {} }] },
+      renderer: {
+        type: 'graduated',
+        attribute: 'district',
+        method: 'equal',
+        classes: [{ min: 0, max: 1, label: 'a', symbol: {} }],
+      },
     };
     expect(() => validateStyle(style, attributes)).toThrow(/not a number/);
   });
@@ -42,20 +80,42 @@ describe('validateStyle', () => {
     const categorized = validateStyle(
       {
         ...base(),
-        renderer: { type: 'categorized', attribute: 'district', categories: [{ value: 'Lucknow', label: 'Lucknow', symbol: { fillColor: '#AA0000' } }] },
+        renderer: {
+          type: 'categorized',
+          attribute: 'district',
+          categories: [
+            {
+              value: 'Lucknow',
+              label: 'Lucknow',
+              symbol: { fillColor: '#AA0000' },
+            },
+          ],
+        },
         label: { ...base().label, enabled: true, attribute: 'population' },
       },
       attributes,
     );
-    expect(styleAttributes(categorized).sort()).toEqual(['district', 'population']);
-    expect(categorized.renderer).toMatchObject({ categories: [{ symbol: { fillColor: '#aa0000' } }] });
+    expect(styleAttributes(categorized).sort()).toEqual([
+      'district',
+      'population',
+    ]);
+    expect(categorized.renderer).toMatchObject({
+      categories: [{ symbol: { fillColor: '#aa0000' } }],
+    });
 
     const rules = validateStyle(
       {
         ...base(),
         renderer: {
           type: 'rules',
-          rules: [{ label: 'big', match: 'all', conditions: [{ attribute: 'population', op: 'gt', value: 500 }], symbol: { fillColor: '#00aa00' } }],
+          rules: [
+            {
+              label: 'big',
+              match: 'all',
+              conditions: [{ attribute: 'population', op: 'gt', value: 500 }],
+              symbol: { fillColor: '#00aa00' },
+            },
+          ],
         },
       },
       attributes,
@@ -64,21 +124,47 @@ describe('validateStyle', () => {
   });
 
   it('refuses a label that is switched on without an attribute', () => {
-    expect(() => validateStyle({ ...base(), label: { ...base().label, enabled: true } }, attributes)).toThrow(/label/);
+    expect(() =>
+      validateStyle(
+        { ...base(), label: { ...base().label, enabled: true } },
+        attributes,
+      ),
+    ).toThrow(/label/);
   });
 
   it('refuses more categories than the limit', () => {
-    const categories = Array.from({ length: 251 }, (_, index) => ({ value: index, label: String(index), symbol: {} }));
-    expect(() => validateStyle({ ...base(), renderer: { type: 'categorized', attribute: 'district', categories } }, attributes)).toThrow(/at most/);
+    const categories = Array.from({ length: 251 }, (_, index) => ({
+      value: index,
+      label: String(index),
+      symbol: {},
+    }));
+    expect(() =>
+      validateStyle(
+        {
+          ...base(),
+          renderer: { type: 'categorized', attribute: 'district', categories },
+        },
+        attributes,
+      ),
+    ).toThrow(/at most/);
   });
 });
 
 describe('maskStyle', () => {
   const styled = (): LayerStyle => ({
     ...base(),
-    renderer: { type: 'categorized', attribute: 'owner', categories: [{ value: 'Ram Lal', label: 'Ram Lal', symbol: {} }] },
+    renderer: {
+      type: 'categorized',
+      attribute: 'owner',
+      categories: [{ value: 'Ram Lal', label: 'Ram Lal', symbol: {} }],
+    },
     label: { ...base().label, enabled: true, attribute: 'owner' },
-    extrusion: { enabled: true, attribute: 'population', height: 10, factor: 1 },
+    extrusion: {
+      enabled: true,
+      attribute: 'population',
+      height: 10,
+      factor: 1,
+    },
   });
 
   it('gives the style unchanged when nothing is hidden, or nothing hidden is used', () => {
@@ -98,7 +184,17 @@ describe('maskStyle', () => {
   it('removes rules when any condition reads a hidden attribute, and keeps the rest of the style', () => {
     const rules: LayerStyle = {
       ...base(),
-      renderer: { type: 'rules', rules: [{ label: 'x', match: 'all', conditions: [{ attribute: 'owner', op: 'eq', value: 'A' }], symbol: {} }] },
+      renderer: {
+        type: 'rules',
+        rules: [
+          {
+            label: 'x',
+            match: 'all',
+            conditions: [{ attribute: 'owner', op: 'eq', value: 'A' }],
+            symbol: {},
+          },
+        ],
+      },
     };
     const masked = maskStyle(rules, ['owner']);
     expect(masked.renderer).toEqual({ type: 'single' });

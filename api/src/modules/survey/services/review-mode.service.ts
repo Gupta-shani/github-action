@@ -1,4 +1,9 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { Actor } from '../../auth/services/admin-transaction.service.js';
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
@@ -21,16 +26,33 @@ export class ReviewModeService {
     return this.access.tx(actor, client, async (tx) => {
       const { rows: scheme } = await tx.execute<{ name: string }>(sql`
         SELECT name FROM gis.places WHERE place_cd = ${schemeCd}`);
-      if (!scheme[0]) throw new NotFoundException('Scheme or village not found');
-      const decision = await this.access.decideAt(tx, client, 'survey_review_mode.UPDATE', schemeCd);
-      if (!decision.allowed) throw new ForbiddenException(await this.access.refusalMessage(tx, decision));
+      if (!scheme[0])
+        throw new NotFoundException('Scheme or village not found');
+      const decision = await this.access.decideAt(
+        tx,
+        client,
+        'survey_review_mode.UPDATE',
+        schemeCd,
+      );
+      if (!decision.allowed)
+        throw new ForbiddenException(
+          await this.access.refusalMessage(tx, decision),
+        );
       await lockScheme(tx, schemeCd);
-      const on = (await tx.execute<{ on: boolean }>(sql`SELECT survey.review_on(${schemeCd}) AS on`)).rows[0]!.on;
+      const on = (
+        await tx.execute<{ on: boolean }>(
+          sql`SELECT survey.review_on(${schemeCd}) AS on`,
+        )
+      ).rows[0]!.on;
       if (on === dto.on) return { schemeCd, on };
       if (dto.on) {
-        const { rows } = await tx.execute(sql`SELECT 1 FROM survey.scheme_reviewers WHERE scheme_cd = ${schemeCd} LIMIT 1`);
+        const { rows } = await tx.execute(
+          sql`SELECT 1 FROM survey.scheme_reviewers WHERE scheme_cd = ${schemeCd} LIMIT 1`,
+        );
         if (rows.length === 0) {
-          throw new ConflictException('Please assign a reviewer first on this scheme, then turn on reviewer mode.');
+          throw new ConflictException(
+            'Please assign a reviewer first on this scheme, then turn on reviewer mode.',
+          );
         }
       } else {
         const waiting = (

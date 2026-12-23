@@ -48,7 +48,13 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
   ) {
     const cookie = this.cookieName(req);
-    return this.respond(req, res, cookie, client, await this.auth.login(dto, client));
+    return this.respond(
+      req,
+      res,
+      cookie,
+      client,
+      await this.auth.login(dto, client),
+    );
   }
 
   /** Sign-in, step two: the OTP sent after a right username and password. */
@@ -61,7 +67,13 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
   ) {
     const cookie = this.cookieName(req);
-    return this.respond(req, res, cookie, client, await this.auth.loginOtp(dto, client));
+    return this.respond(
+      req,
+      res,
+      cookie,
+      client,
+      await this.auth.loginOtp(dto, client),
+    );
   }
 
   @Post('select')
@@ -73,7 +85,13 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
   ) {
     const cookie = this.cookieName(req);
-    return this.respond(req, res, cookie, client, await this.auth.select(dto, client));
+    return this.respond(
+      req,
+      res,
+      cookie,
+      client,
+      await this.auth.select(dto, client),
+    );
   }
 
   @Post('change-password/otp')

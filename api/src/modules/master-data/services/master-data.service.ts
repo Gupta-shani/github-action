@@ -10,7 +10,12 @@ import {
 } from '../../auth/services/admin-transaction.service.js';
 import type { Tx } from '../../auth/services/auth-audit.service.js';
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
-import { type ListQuery, type Page, matches, paged } from '../../users/list-page.js';
+import {
+  type ListQuery,
+  type Page,
+  matches,
+  paged,
+} from '../../users/list-page.js';
 import type {
   CodeValueDto,
   CreateCodeValueDto,
@@ -52,13 +57,18 @@ export class MasterDataService {
 
   /** Every field, A to Z, for the field picker of the code values screen. */
   fieldChoices(actor: Actor, client: ClientInfo): Promise<Field[]> {
-    return this.admin.run(actor, client, 'code_value_admin.VIEW', async (tx) => {
-      const { rows } = await tx.execute<Field>(sql`
+    return this.admin.run(
+      actor,
+      client,
+      'code_value_admin.VIEW',
+      async (tx) => {
+        const { rows } = await tx.execute<Field>(sql`
         SELECT field_id::int AS id, field_code AS code, field_business_name AS "businessName",
                field_technical_name AS "technicalName", domain_code AS "domainCode"
           FROM master.field_info WHERE status = 'ACTIVE' ORDER BY field_business_name, field_id`);
-      return rows;
-    });
+        return rows;
+      },
+    );
   }
 
   /** A code that was deleted earlier comes back as the same row, because the code is the key the values point at. */
@@ -67,12 +77,8 @@ export class MasterDataService {
     client: ClientInfo,
     dto: CreateFieldDto,
   ): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'field_admin.CREATE',
-      async (tx) => {
-        const { rows } = await tx.execute(sql`
+    return this.admin.run(actor, client, 'field_admin.CREATE', async (tx) => {
+      const { rows } = await tx.execute(sql`
         INSERT INTO master.field_info AS f (field_code, field_business_name, field_technical_name, domain_code, status)
         VALUES (${dto.code}, ${dto.businessName}, ${dto.technicalName}, ${dto.domainCode ?? null}, 'ACTIVE')
         ON CONFLICT (field_code) DO UPDATE
@@ -80,14 +86,13 @@ export class MasterDataService {
                domain_code = EXCLUDED.domain_code, status = 'ACTIVE'
          WHERE f.status <> 'ACTIVE'
         RETURNING 1`);
-        if (!rows[0]) {
-          throw new ConflictException('A field with this code already exists');
-        }
-        await this.admin.record(tx, actor, client, 'FIELD_CREATED', {
-          fieldCode: dto.code,
-        });
-      },
-    );
+      if (!rows[0]) {
+        throw new ConflictException('A field with this code already exists');
+      }
+      await this.admin.record(tx, actor, client, 'FIELD_CREATED', {
+        fieldCode: dto.code,
+      });
+    });
   }
 
   updateField(
@@ -96,52 +101,47 @@ export class MasterDataService {
     code: string,
     dto: FieldDto,
   ): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'field_admin.UPDATE',
-      async (tx) => {
-        const { rows } = await tx.execute(sql`
+    return this.admin.run(actor, client, 'field_admin.UPDATE', async (tx) => {
+      const { rows } = await tx.execute(sql`
         UPDATE master.field_info
            SET field_business_name = ${dto.businessName}, field_technical_name = ${dto.technicalName}, domain_code = ${dto.domainCode ?? null}
          WHERE field_code = ${code} AND status = 'ACTIVE' RETURNING 1`);
-        if (!rows[0]) {
-          throw new NotFoundException('Field not found');
-        }
-        await this.admin.record(tx, actor, client, 'FIELD_UPDATED', {
-          fieldCode: code,
-        });
-      },
-    );
+      if (!rows[0]) {
+        throw new NotFoundException('Field not found');
+      }
+      await this.admin.record(tx, actor, client, 'FIELD_UPDATED', {
+        fieldCode: code,
+      });
+    });
   }
 
   removeField(actor: Actor, client: ClientInfo, code: string): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'field_admin.DELETE',
-      async (tx) => {
-        await this.lockField(tx, code, 'UPDATE');
-        const { rows } = await tx.execute(
-          sql`SELECT 1 FROM master.code_value WHERE field_code = ${code} AND status = 'ACTIVE' LIMIT 1`,
+    return this.admin.run(actor, client, 'field_admin.DELETE', async (tx) => {
+      await this.lockField(tx, code, 'UPDATE');
+      const { rows } = await tx.execute(
+        sql`SELECT 1 FROM master.code_value WHERE field_code = ${code} AND status = 'ACTIVE' LIMIT 1`,
+      );
+      if (rows[0]) {
+        throw new ConflictException(
+          'This field has code values. Delete them first',
         );
-        if (rows[0]) {
-          throw new ConflictException(
-            'This field has code values. Delete them first',
-          );
-        }
-        await tx.execute(
-          sql`UPDATE master.field_info SET status = 'INACTIVE' WHERE field_code = ${code}`,
-        );
-        await this.admin.record(tx, actor, client, 'FIELD_DELETED', {
-          fieldCode: code,
-        });
-      },
-    );
+      }
+      await tx.execute(
+        sql`UPDATE master.field_info SET status = 'INACTIVE' WHERE field_code = ${code}`,
+      );
+      await this.admin.record(tx, actor, client, 'FIELD_DELETED', {
+        fieldCode: code,
+      });
+    });
   }
 
   /** One page of a field's code values, newest first; the words are looked for in the code and the value. */
-  codeValues(actor: Actor, client: ClientInfo, fieldCode: string, q: ListQuery): Promise<Page<CodeValue>> {
+  codeValues(
+    actor: Actor,
+    client: ClientInfo,
+    fieldCode: string,
+    q: ListQuery,
+  ): Promise<Page<CodeValue>> {
     return this.admin.run(actor, client, 'code_value_admin.VIEW', (tx) =>
       paged<CodeValue>(
         tx,

@@ -10,7 +10,12 @@ import {
 } from '../../auth/services/admin-transaction.service.js';
 import type { Tx } from '../../auth/services/auth-audit.service.js';
 import type { ClientInfo } from '../../auth/decorators/client-info.js';
-import { type ListQuery, type Page, matches, paged } from '../../users/list-page.js';
+import {
+  type ListQuery,
+  type Page,
+  matches,
+  paged,
+} from '../../users/list-page.js';
 import type {
   ActionDto,
   CreateActionDto,
@@ -60,8 +65,12 @@ export type Permission = {
 };
 
 /** A resource or an action as a choice in a list. */
-export type CatalogChoice = { id: number; code: string; name: string; system: boolean };
-
+export type CatalogChoice = {
+  id: number;
+  code: string;
+  name: string;
+  system: boolean;
+};
 
 /**
  * What can be protected and how: actions (master.actions), resources (master.resources) and the permissions made of
@@ -74,7 +83,11 @@ export class CatalogService {
   constructor(private readonly admin: AdminTransaction) {}
 
   /** One page of the actions, newest first; the words are looked for in the code and the name. */
-  actions(actor: Actor, client: ClientInfo, q: ListQuery): Promise<Page<Action>> {
+  actions(
+    actor: Actor,
+    client: ClientInfo,
+    q: ListQuery,
+  ): Promise<Page<Action>> {
     return this.admin.run(actor, client, 'action_admin.VIEW', (tx) =>
       paged<Action>(
         tx,
@@ -92,26 +105,19 @@ export class CatalogService {
     client: ClientInfo,
     dto: CreateActionDto,
   ): Promise<{ id: number }> {
-    return this.admin.run(
-      actor,
-      client,
-      'action_admin.CREATE',
-      async (tx) => {
-        const { rows } = await tx.execute<{ id: number }>(sql`
+    return this.admin.run(actor, client, 'action_admin.CREATE', async (tx) => {
+      const { rows } = await tx.execute<{ id: number }>(sql`
         INSERT INTO master.actions (action_code, action_name, is_active) VALUES (${dto.code}, ${dto.name}, ${dto.active})
         ON CONFLICT (action_code) DO NOTHING RETURNING action_id::int AS id`);
-        if (!rows[0]) {
-          throw new ConflictException(
-            'An action with this code already exists',
-          );
-        }
-        await this.admin.record(tx, actor, client, 'ACTION_CREATED', {
-          actionId: rows[0].id,
-          code: dto.code,
-        });
-        return rows[0];
-      },
-    );
+      if (!rows[0]) {
+        throw new ConflictException('An action with this code already exists');
+      }
+      await this.admin.record(tx, actor, client, 'ACTION_CREATED', {
+        actionId: rows[0].id,
+        code: dto.code,
+      });
+      return rows[0];
+    });
   }
 
   updateAction(
@@ -120,58 +126,50 @@ export class CatalogService {
     id: number,
     dto: ActionDto,
   ): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'action_admin.UPDATE',
-      async (tx) => {
-        const action = await this.lockAction(tx, id);
-        if (action.system && !dto.active) {
-          throw new ConflictException(
-            'A built-in action cannot be made inactive',
-          );
-        }
-        await tx.execute(
-          sql`UPDATE master.actions SET action_name = ${dto.name}, is_active = ${dto.active} WHERE action_id = ${id}`,
+    return this.admin.run(actor, client, 'action_admin.UPDATE', async (tx) => {
+      const action = await this.lockAction(tx, id);
+      if (action.system && !dto.active) {
+        throw new ConflictException(
+          'A built-in action cannot be made inactive',
         );
-        await this.admin.record(tx, actor, client, 'ACTION_UPDATED', {
-          actionId: id,
-          active: dto.active,
-        });
-      },
-    );
+      }
+      await tx.execute(
+        sql`UPDATE master.actions SET action_name = ${dto.name}, is_active = ${dto.active} WHERE action_id = ${id}`,
+      );
+      await this.admin.record(tx, actor, client, 'ACTION_UPDATED', {
+        actionId: id,
+        active: dto.active,
+      });
+    });
   }
 
   removeAction(actor: Actor, client: ClientInfo, id: number): Promise<void> {
-    return this.admin.run(
-      actor,
-      client,
-      'action_admin.DELETE',
-      async (tx) => {
-        const action = await this.lockAction(tx, id);
-        if (action.system) {
-          throw new ConflictException('A built-in action cannot be deleted');
-        }
-        const { rows } = await tx.execute(
-          sql`SELECT 1 FROM master.resource_action_mapping WHERE action_id = ${id} LIMIT 1`,
+    return this.admin.run(actor, client, 'action_admin.DELETE', async (tx) => {
+      const action = await this.lockAction(tx, id);
+      if (action.system) {
+        throw new ConflictException('A built-in action cannot be deleted');
+      }
+      const { rows } = await tx.execute(
+        sql`SELECT 1 FROM master.resource_action_mapping WHERE action_id = ${id} LIMIT 1`,
+      );
+      if (rows[0]) {
+        throw new ConflictException(
+          'This action is used on a resource. Make it inactive instead',
         );
-        if (rows[0]) {
-          throw new ConflictException(
-            'This action is used on a resource. Make it inactive instead',
-          );
-        }
-        await tx.execute(
-          sql`DELETE FROM master.actions WHERE action_id = ${id}`,
-        );
-        await this.admin.record(tx, actor, client, 'ACTION_DELETED', {
-          actionId: id,
-        });
-      },
-    );
+      }
+      await tx.execute(sql`DELETE FROM master.actions WHERE action_id = ${id}`);
+      await this.admin.record(tx, actor, client, 'ACTION_DELETED', {
+        actionId: id,
+      });
+    });
   }
 
   /** One page of the resources, newest first: one resource, or the ones whose code, name or description hold the words. */
-  resources(actor: Actor, client: ClientInfo, q: ResourceListQuery): Promise<Page<Resource>> {
+  resources(
+    actor: Actor,
+    client: ClientInfo,
+    q: ResourceListQuery,
+  ): Promise<Page<Resource>> {
     return this.admin.run(actor, client, 'resource_admin.VIEW', (tx) =>
       paged<Resource>(
         tx,
@@ -188,18 +186,31 @@ export class CatalogService {
 
   /** Every resource by name, for the filter of the resources screen. */
   resourceChoices(actor: Actor, client: ClientInfo): Promise<CatalogChoice[]> {
-    return this.admin.run(actor, client, 'resource_admin.VIEW', (tx) => this.choicesOf(tx, 'resources'));
+    return this.admin.run(actor, client, 'resource_admin.VIEW', (tx) =>
+      this.choicesOf(tx, 'resources'),
+    );
   }
 
   /** Every resource, and every active action, for the filter and the form of the permissions screen. */
-  permissionChoices(actor: Actor, client: ClientInfo): Promise<{ resources: CatalogChoice[]; actions: CatalogChoice[] }> {
-    return this.admin.run(actor, client, 'resource_action_mapping_admin.VIEW', async (tx) => ({
-      resources: await this.choicesOf(tx, 'resources'),
-      actions: await this.choicesOf(tx, 'actions'),
-    }));
+  permissionChoices(
+    actor: Actor,
+    client: ClientInfo,
+  ): Promise<{ resources: CatalogChoice[]; actions: CatalogChoice[] }> {
+    return this.admin.run(
+      actor,
+      client,
+      'resource_action_mapping_admin.VIEW',
+      async (tx) => ({
+        resources: await this.choicesOf(tx, 'resources'),
+        actions: await this.choicesOf(tx, 'actions'),
+      }),
+    );
   }
 
-  private async choicesOf(tx: Tx, of: 'resources' | 'actions'): Promise<CatalogChoice[]> {
+  private async choicesOf(
+    tx: Tx,
+    of: 'resources' | 'actions',
+  ): Promise<CatalogChoice[]> {
     const { rows } = await tx.execute<CatalogChoice>(
       of === 'resources'
         ? sql`SELECT resource_id::int AS id, resource_code AS code, resource_name AS name, is_system AS system
@@ -310,23 +321,31 @@ export class CatalogService {
   }
 
   /** One page of the permissions, newest first: of one resource, and holding the words in the code, description, resource or action. */
-  permissions(actor: Actor, client: ClientInfo, q: PermissionListQuery): Promise<Page<Permission>> {
-    return this.admin.run(actor, client, 'resource_action_mapping_admin.VIEW', (tx) =>
-      paged<Permission>(
-        tx,
-        sql`SELECT m.resource_action_mapping_id::int AS id, m.mapping_code AS code, m.description,
+  permissions(
+    actor: Actor,
+    client: ClientInfo,
+    q: PermissionListQuery,
+  ): Promise<Page<Permission>> {
+    return this.admin.run(
+      actor,
+      client,
+      'resource_action_mapping_admin.VIEW',
+      (tx) =>
+        paged<Permission>(
+          tx,
+          sql`SELECT m.resource_action_mapping_id::int AS id, m.mapping_code AS code, m.description,
                r.resource_id::int AS "resourceId", r.resource_code AS resource, a.action_code AS action, m.is_active AS active,
                r.is_system AS system,
                (SELECT count(*)::int FROM master.role_resource_mapping rm WHERE rm.resource_action_mapping_id = m.resource_action_mapping_id) AS roles,
                (SELECT count(*)::int FROM master.policies p WHERE p.resource_action_mapping_id = m.resource_action_mapping_id) AS policies`,
-        sql`FROM master.resource_action_mapping m
+          sql`FROM master.resource_action_mapping m
           JOIN master.resources r ON r.resource_id = m.resource_id
           JOIN master.actions a ON a.action_id = m.action_id
          WHERE ${q.resourceId === undefined ? sql`TRUE` : sql`m.resource_id = ${q.resourceId}`}
            AND ${matches(q.q, sql`m.mapping_code`, sql`m.description`, sql`r.resource_code`, sql`a.action_code`)}`,
-        sql`m.resource_action_mapping_id DESC`,
-        q,
-      ),
+          sql`m.resource_action_mapping_id DESC`,
+          q,
+        ),
     );
   }
 
@@ -406,7 +425,10 @@ export class CatalogService {
       client,
       'resource_action_mapping_admin.DELETE',
       async (tx) => {
-        const { rows } = await tx.execute<{ used: boolean; system: boolean }>(sql`
+        const { rows } = await tx.execute<{
+          used: boolean;
+          system: boolean;
+        }>(sql`
         SELECT (EXISTS (SELECT 1 FROM master.role_resource_mapping WHERE resource_action_mapping_id = m.resource_action_mapping_id)
              OR EXISTS (SELECT 1 FROM master.policies WHERE resource_action_mapping_id = m.resource_action_mapping_id)) AS used,
                r.is_system AS system

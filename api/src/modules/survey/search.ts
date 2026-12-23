@@ -26,8 +26,14 @@ export const likeOf = (q: string | undefined): string | null => {
  * The ids the parts select, when they select fewer than `most` rows (then all of them were read); null when they select
  * more. One query that both decides and finds, stopping at `most`.
  */
-export async function foundIds(tx: Tx, parts: SQL[], most: number): Promise<number[] | null> {
-  const { rows } = await tx.execute<{ id: number }>(sql`SELECT x.id::float8 AS id FROM (${sql.join(parts, sql` UNION ALL `)} LIMIT ${most}) x(id)`);
+export async function foundIds(
+  tx: Tx,
+  parts: SQL[],
+  most: number,
+): Promise<number[] | null> {
+  const { rows } = await tx.execute<{ id: number }>(
+    sql`SELECT x.id::float8 AS id FROM (${sql.join(parts, sql` UNION ALL `)} LIMIT ${most}) x(id)`,
+  );
   return rows.length < most ? [...new Set(rows.map((row) => row.id))] : null;
 }
 
@@ -35,7 +41,10 @@ export async function foundIds(tx: Tx, parts: SQL[], most: number): Promise<numb
  * The row's id is one of `ids`. Sent as one array the database hashes (a list as a query of its own was read again for
  * every row: 0.7 s at 40,000 ids).
  */
-export const idIn = (column: SQL, ids: number[]): SQL => (ids.length === 0 ? sql`FALSE` : sql`${column} = ANY(${`{${ids.join(',')}}`}::bigint[])`);
+export const idIn = (column: SQL, ids: number[]): SQL =>
+  ids.length === 0
+    ? sql`FALSE`
+    : sql`${column} = ANY(${`{${ids.join(',')}}`}::bigint[])`;
 
 /**
  * Words this short are matched exactly (a survey or plot number) or in names: a trigram index cannot narrow one or two
@@ -46,4 +55,6 @@ export const SHORT_SEARCH = 2;
 
 /** The plot number is the words (any case) when they are short, else holds them. */
 export const plotNoMatch = (no: SQL, words: string, like: string): SQL =>
-  words.length <= SHORT_SEARCH ? sql`lower(${no}) = lower(${words})` : sql`${no} ILIKE ${like}`;
+  words.length <= SHORT_SEARCH
+    ? sql`lower(${no}) = lower(${words})`
+    : sql`${no} ILIKE ${like}`;
