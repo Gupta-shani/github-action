@@ -1,0 +1,299 @@
+@if (form(); as current) {
+  <div class="flex flex-col gap-5">
+    <app-page-head
+      [title]="current.kind === 'zone' ? t('Zone Management') : t('Scheme Management')"
+      [sub]="
+        current.kind === 'zone'
+          ? current.node
+            ? t('Edit Zone')
+            : t('Add Zone')
+          : current.node
+            ? t('Edit Scheme')
+            : t('Add Scheme')
+      "
+    >
+      <button type="button" class="btn-sm" (click)="backToList()">{{ t('Go To List') }}</button>
+    </app-page-head>
+
+    <section
+      class="panel"
+      [attr.aria-label]="current.kind === 'zone' ? t('Zone Management') : t('Scheme Management')"
+    >
+      <form
+        class="mx-auto flex max-w-180 flex-col gap-5 py-3"
+        [formGroup]="fields"
+        (ngSubmit)="save()"
+        novalidate
+        autocomplete="off"
+      >
+        @if (current.kind === 'Project') {
+          <div class="flex flex-col gap-1.5 sm:flex-row sm:items-start">
+            <label
+              class="text-[0.8125rem] font-medium text-label sm:w-44 sm:shrink-0 sm:pt-3 sm:text-right sm:pr-4"
+              for="zoneCd"
+            >
+              {{ t('Select Zone') }}
+              <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <select
+                id="zoneCd"
+                formControlName="zoneCd"
+                aria-required="true"
+                [class.is-invalid]="
+                  fields.controls.zoneCd.touched && fields.controls.zoneCd.invalid
+                "
+              >
+                <option value="" disabled>{{ t('Select Zone') }}</option>
+                @for (zone of zones(); track zone.cd) {
+                  <option [value]="zone.cd">{{ zone.name }}</option>
+                }
+              </select>
+              @if (fields.controls.zoneCd.touched && fields.controls.zoneCd.invalid) {
+                <span class="field-error">{{ t('Select a zone.') }}</span>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="flex flex-col gap-1.5 sm:flex-row sm:items-start">
+          <label
+            class="text-[0.8125rem] font-medium text-label sm:w-44 sm:shrink-0 sm:pt-3 sm:text-right sm:pr-4"
+            for="name"
+          >
+            {{ current.kind === 'zone' ? t('Enter Zone Name') : t('Enter Scheme Name') }}
+            <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          <div class="flex min-w-0 flex-1 flex-col gap-1">
+            <input
+              id="name"
+              class="text-input"
+              formControlName="name"
+              maxlength="500"
+              aria-required="true"
+              [placeholder]="
+                current.kind === 'zone' ? t('Enter zone name') : t('Enter scheme name')
+              "
+              [class.is-invalid]="fields.controls.name.touched && fields.controls.name.invalid"
+            />
+            @if (fields.controls.name.touched && fields.controls.name.invalid) {
+              <span class="field-error">{{ t('Enter the name.') }}</span>
+            }
+          </div>
+        </div>
+
+        @if (dialogError()) {
+          <p class="field-error sm:pl-[11.375rem]" role="alert">
+            {{ t.any(dialogError()) }}
+          </p>
+        }
+
+        <div class="sm:pl-[11.375rem]">
+          <button type="submit" class="btn-primary min-w-28" [disabled]="busy()">
+            {{ current.node ? t('Update') : t('Save') }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+} @else {
+  <div class="flex flex-col gap-5">
+    <app-page-head
+      [title]="t('Zone & Scheme Management')"
+      [sub]="
+        authority()
+          ? t('Managing zones and Schemes')
+          : t('The authority is not set up yet, so zones cannot be added.')
+      "
+    >
+      @if (canCreate()) {
+        <div class="flex flex-wrap gap-2.5">
+          @if (authority()) {
+            <button type="button" class="btn-sm" (click)="open('zone')">
+              {{ t('+ Add Zone') }}
+            </button>
+          }
+          @if (zones().length > 0) {
+            <button type="button" class="btn-primary" (click)="open('Project')">
+              {{ t('+ Add Scheme') }}
+            </button>
+          }
+        </div>
+      }
+    </app-page-head>
+
+    @if (error()) {
+      <p class="field-error" role="alert">{{ t.any(error()) }}</p>
+    }
+
+    <section class="panel flex flex-col gap-3" [attr.aria-label]="t('Filters')">
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex min-w-44 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="zone-filter">{{
+            t('Filter by Zone')
+          }}</label>
+          <select id="zone-filter" #zone (change)="pickZone(zone.value)">
+            <option value="" [selected]="!zoneFilter()">{{ t('All Zones') }}</option>
+            @for (item of zones(); track item.cd) {
+              <option [value]="item.cd" [selected]="zoneFilter() === '' + item.cd">
+                {{ item.name }}
+              </option>
+            }
+          </select>
+        </div>
+        <div class="flex min-w-56 flex-1 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="search">{{
+            t('Search nodes')
+          }}</label>
+          <input
+            id="search"
+            class="text-input"
+            type="search"
+            maxlength="100"
+            [placeholder]="t('Name, code or zone...')"
+            [value]="paging.text()"
+            #q
+            (input)="paging.search(q.value)"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="panel !p-0" [attr.aria-label]="t('Zones and Schemes')">
+      <div class="relative overflow-x-auto">
+        <table class="w-full min-w-230 border-collapse text-sm">
+          <thead>
+            <tr
+              class="border-b border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+            >
+              <th class="px-4 py-3">{{ t('S.No.') }}</th>
+              <th class="px-4 py-3">{{ t('Scheme') }}</th>
+              <th class="px-4 py-3">{{ t('Scheme location') }}</th>
+              <th class="px-4 py-3">{{ t('Actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (node of rows() ?? []; track node.cd; let i = $index) {
+              <tr class="border-b border-line">
+                <td class="px-4 py-2.5 tabular-nums">{{ paging.firstSerial() + i }}</td>
+                <td class="px-4 py-2.5 font-semibold [overflow-wrap:anywhere]">{{ node.name }}</td>
+                <td class="px-4 py-2.5 text-[0.8125rem] text-label [overflow-wrap:anywhere]">
+                  {{ node.path.slice(1).join(' → ') }}
+                </td>
+                <td class="px-4 py-2.5">
+                  <span class="flex gap-1.5">
+                    @if (canUpdate()) {
+                      <button
+                        type="button"
+                        class="btn-sm"
+                        [attr.aria-label]="t('Edit {0}', node.name)"
+                        (click)="edit(node)"
+                      >
+                        {{ t('Edit') }}
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="btn-sm"
+                      [attr.aria-label]="t('View {0}', node.name)"
+                      (click)="showPath(node)"
+                    >
+                      {{ t('View') }}
+                    </button>
+                    @if (canUpdate()) {
+                      <button
+                        type="button"
+                        class="btn-sm btn-sm-danger"
+                        [attr.aria-label]="t('Deactivate {0}', node.name)"
+                        (click)="ask(node)"
+                      >
+                        {{ t('Deactivate') }}
+                      </button>
+                    }
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">
+                  <app-list-state
+                    [loading]="!loaded() && !error()"
+                    [text]="loaded() ? t('No nodes match.') : t('The list could not be loaded.')"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [paging]="paging" />
+    </section>
+  </div>
+}
+
+<dialog #viewDialog class="drawer p-5" aria-labelledby="view-title" (close)="viewing.set(null)">
+  <app-dialog-close />
+  @if (viewing(); as node) {
+    <div class="flex flex-col gap-4">
+      <div>
+        <h2 id="view-title" class="font-display text-lg font-semibold">
+          {{ t('Scheme location') }}
+        </h2>
+      </div>
+      <ol class="flex flex-col gap-3">
+        @for (name of node.path.slice(1); track $index; let last = $last) {
+          <li class="flex items-center gap-3" [style.margin-left.rem]="$index * 1.25">
+            <span
+              class="size-2.5 rounded-full"
+              [class]="last ? 'bg-accent' : 'bg-control'"
+              aria-hidden="true"
+            ></span>
+            <span>
+              <span [class]="last ? 'font-bold text-accent-ink' : 'font-bold'">{{ name }}</span>
+            </span>
+          </li>
+        }
+      </ol>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[0.8125rem]">
+        <dt class="text-muted">{{ t('Code') }}</dt>
+        <dd class="font-mono">{{ node.userCd }}</dd>
+      </dl>
+      <button type="button" class="btn-primary" (click)="viewDialog.close()">
+        {{ t('Close') }}
+      </button>
+    </div>
+  }
+</dialog>
+
+<dialog
+  #deactivateDialog
+  class="m-auto w-[min(440px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="deactivate-title"
+  (close)="deactivating.set(null)"
+>
+  <app-dialog-close />
+  @if (deactivating(); as node) {
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); confirm()" novalidate>
+      <h2 id="deactivate-title" class="font-display text-lg font-semibold">
+        {{ t('Deactivate node') }}
+      </h2>
+      <p class="text-sm">
+        <strong>{{ node.name }}</strong>
+        {{ t('and everything below it will be deactivated. Their history is kept.') }}
+      </p>
+      @if (dialogError()) {
+        <p class="field-error" role="alert">
+          {{ t.any(dialogError()) }}
+        </p>
+      }
+      <div class="flex flex-wrap justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="deactivateDialog.close()">
+          {{ t('Cancel') }}
+        </button>
+        <button type="submit" class="btn-danger" [disabled]="busy()">
+          {{ t('Deactivate') }}
+        </button>
+      </div>
+    </form>
+  }
+</dialog>

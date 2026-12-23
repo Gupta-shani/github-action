@@ -1,0 +1,371 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Surveyed Data')"
+    [sub]="t('One row per plot with its approved survey, and the plots still to survey.')"
+  >
+    @if (canExport && filters().tab !== 'changed') {
+      <button type="button" class="btn-primary" [disabled]="downloading()" (click)="download()">
+        {{ filters().tab === 'surveyed' ? t('Download Excel') : t('Download CSV') }}
+      </button>
+    }
+  </app-page-head>
+
+  @if (bothKinds()) {
+    <div
+      class="flex w-full overflow-hidden rounded-[10px] border border-control sm:w-fit"
+      role="group"
+      [attr.aria-label]="t('Show surveys of')"
+    >
+      @for (kind of kinds; track kind) {
+        <button
+          type="button"
+          class="min-h-10 flex-1 cursor-pointer px-5 text-sm font-semibold whitespace-nowrap not-last:border-r not-last:border-control sm:flex-none"
+          [class]="
+            filters().kind === kind ? 'bg-accent text-white' : 'bg-surface text-ink hover:bg-hover'
+          "
+          [attr.aria-pressed]="filters().kind === kind"
+          (click)="showKind(kind)"
+        >
+          {{ kindName(kind) }}
+          <span class="tabular-nums">({{ page()!.kinds[kind] | number }})</span>
+        </button>
+      }
+    </div>
+  }
+
+  <div class="tabs" role="tablist" [attr.aria-label]="t('Surveyed plots')">
+    @for (tab of tabs; track tab) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [attr.aria-selected]="filters().tab === tab"
+        (click)="showTab(tab)"
+      >
+        {{ tabName(tab) }}
+        @if (page()?.counts; as counts) {
+          <span class="tab-n">
+            {{
+              tab === 'surveyed'
+                ? (counts.surveyed | number)
+                : tab === 'changed'
+                  ? (counts.changed | number)
+                  : counts.pending === null
+                    ? '–'
+                    : (counts.pending | number)
+            }}
+          </span>
+        }
+      </button>
+    }
+  </div>
+
+  @if (percent() !== null) {
+    <div class="flex flex-col gap-1.5" role="group" [attr.aria-label]="t('Progress')">
+      <p class="text-[0.8125rem]">
+        {{
+          t(
+            '{0} of {1} plots surveyed ({2}%)',
+            page()!.progress.surveyed | number,
+            page()!.progress.total | number,
+            percent()
+          )
+        }}
+      </p>
+      <div
+        class="h-2 w-full overflow-hidden rounded-full bg-surface-2"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="percent()"
+        [attr.aria-label]="t('Progress')"
+      >
+        <div class="h-full rounded-full bg-accent" [style.width.%]="percent()"></div>
+      </div>
+    </div>
+  }
+
+  <section class="panel !p-0" role="tabpanel" [attr.aria-label]="tabName(filters().tab)">
+    <div class="flex min-w-0 flex-wrap items-end gap-3 p-4">
+      <div class="flex min-w-56 flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plots-q">{{
+          t('Search')
+        }}</label>
+        <input
+          id="plots-q"
+          class="text-input"
+          type="search"
+          maxlength="60"
+          #q
+          [placeholder]="
+            filters().tab === 'pending' ? t('Plot number') : t('Plot number or surveyor')
+          "
+          (input)="paging.search(q.value)"
+        />
+      </div>
+      <div class="flex min-w-44 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plots-zone">{{
+          t('Zone')
+        }}</label>
+        <select id="plots-zone" #zn (change)="filter({ zoneCd: code(zn.value) })">
+          <option value="">{{ t('All zones') }}</option>
+          @for (zone of page()?.zones ?? []; track zone.zoneCd) {
+            <option [value]="zone.zoneCd" [selected]="zone.zoneCd === filters().zoneCd">
+              {{ zone.name ?? zone.zoneCd }}
+            </option>
+          }
+        </select>
+      </div>
+      <div class="flex min-w-48 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plots-scheme">{{
+          t('Scheme')
+        }}</label>
+        <select id="plots-scheme" #sc (change)="filter({ schemeCd: code(sc.value) })">
+          <option value="" [selected]="filters().schemeCd === undefined">
+            {{ t('All schemes') }}
+          </option>
+          @for (scheme of schemes(); track scheme.schemeCd) {
+            <option [value]="scheme.schemeCd" [selected]="scheme.schemeCd === filters().schemeCd">
+              {{ scheme.name ?? scheme.schemeCd }}
+            </option>
+          }
+        </select>
+      </div>
+      @if (village()) {
+        <div class="flex min-w-48 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="plots-village">{{
+            t('Village')
+          }}</label>
+          <select id="plots-village" #vl (change)="filter({ villageCd: code(vl.value) })">
+            <option value="" [selected]="filters().villageCd === undefined">
+              {{ t('All villages') }}
+            </option>
+            @for (one of villages(); track one.villageCd) {
+              <option [value]="one.villageCd" [selected]="one.villageCd === filters().villageCd">
+                {{ one.name ?? one.villageCd }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+      <div class="flex min-w-48 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plots-file">{{
+          t('File')
+        }}</label>
+        <select id="plots-file" #fl (change)="filter({ layerId: code(fl.value) })">
+          <option value="" [selected]="filters().layerId === undefined">
+            {{ t('All files') }}
+          </option>
+          @for (file of files(); track file.layerId) {
+            <option [value]="file.layerId" [selected]="file.layerId === filters().layerId">
+              {{ file.name }}
+            </option>
+          }
+        </select>
+      </div>
+      @if (filters().tab === 'surveyed') {
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="plots-from">{{
+            t('From')
+          }}</label>
+          <input
+            id="plots-from"
+            class="text-input"
+            type="date"
+            #from
+            (change)="filter({ from: day(from.value) })"
+          />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="plots-to">{{
+            t('To')
+          }}</label>
+          <input
+            id="plots-to"
+            class="text-input"
+            type="date"
+            #to
+            (change)="filter({ to: day(to.value, true) })"
+          />
+        </div>
+      }
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">{{ t.any(error()) }}</p>
+    }
+    <div class="relative overflow-x-auto">
+      @if (filters().tab === 'changed') {
+        <table class="w-full border-collapse text-sm">
+          <thead>
+            <tr
+              class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+            >
+              <th class="px-4 py-2.5">{{ t('What happened') }}</th>
+              <th class="hidden px-4 py-2.5 sm:table-cell">{{ t('Status') }}</th>
+              <th class="hidden px-4 py-2.5 sm:table-cell">{{ t('Who and when') }}</th>
+              <th class="hidden px-4 py-2.5 sm:table-cell"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of changedRows(); track row.submissionId) {
+              <tr class="border-b border-line align-top">
+                <td class="px-4 py-2 text-[0.8125rem]">
+                  <span class="font-medium">{{ changeLabel(row) }}</span>
+                  <div class="text-xs text-muted">
+                    {{ (village() ? row.villageName : row.schemeName) ?? '' }} · {{ row.fileName }}
+                  </div>
+                  <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:hidden">
+                    <span class="font-medium">{{ changeState(row) }}</span>
+                    <span class="text-muted tabular-nums"
+                      >{{ row.changedBy }} · {{ row.changedAt }}</span
+                    >
+                    @if (row.featureId !== null) {
+                      <a
+                        class="font-medium text-accent-ink underline"
+                        [routerLink]="['/survey/plots', row.layerId, row.featureId]"
+                        >{{ t('Open plot') }}</a
+                      >
+                    }
+                  </div>
+                </td>
+                <td class="hidden px-4 py-2 text-[0.8125rem] sm:table-cell">
+                  {{ changeState(row) }}
+                </td>
+                <td class="hidden px-4 py-2 text-[0.8125rem] sm:table-cell">
+                  {{ row.changedBy }}
+                  <div class="text-xs text-muted tabular-nums">{{ row.changedAt }}</div>
+                </td>
+                <td class="hidden px-4 py-2 text-right sm:table-cell">
+                  @if (row.featureId !== null) {
+                    <a
+                      class="text-[0.8125rem] font-medium whitespace-nowrap text-accent-ink hover:underline"
+                      [routerLink]="['/survey/plots', row.layerId, row.featureId]"
+                      >{{ t('Open plot') }}</a
+                    >
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">
+                  <app-list-state
+                    [loading]="loading()"
+                    [text]="t('No plot has been split, merged or added yet.')"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (filters().tab === 'surveyed') {
+        <table class="w-full min-w-250 border-collapse text-sm">
+          <thead>
+            <tr
+              class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+            >
+              <th class="px-4 py-2.5">{{ t('Plot') }}</th>
+              <th class="px-4 py-2.5">{{ t('Zone') }}</th>
+              @if (village()) {
+                <th class="px-4 py-2.5">{{ t('Scheme') }}</th>
+              }
+              <th class="px-4 py-2.5">{{ village() ? t('Village, file') : t('Scheme, file') }}</th>
+              <th class="px-4 py-2.5">{{ t('Surveyor') }}</th>
+              <th class="px-4 py-2.5">{{ t('Surveyed') }}</th>
+              <th class="px-4 py-2.5">{{ t('Approved') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of surveyedRows(); track row.layerId + ':' + row.featureId) {
+              <tr class="border-b border-line align-top">
+                <td class="px-4 py-2">
+                  <a
+                    class="font-semibold whitespace-nowrap text-accent-ink hover:underline"
+                    [routerLink]="['/survey/plots', row.layerId, row.featureId]"
+                    >{{ t('Plot {0}', row.plotNo ?? '#' + row.featureId) }}</a
+                  >
+                  @if (madeLabel(row); as made) {
+                    <div class="text-xs font-medium text-muted">{{ made }}</div>
+                  }
+                  @if (row.newerSurvey === 'SUBMITTED') {
+                    <div class="text-xs font-medium text-warn">
+                      {{ t('A newer survey is waiting for review') }}
+                    </div>
+                  }
+                </td>
+                <td class="px-4 py-2 text-[0.8125rem]">{{ row.zoneName ?? '' }}</td>
+                @if (village()) {
+                  <td class="px-4 py-2 text-[0.8125rem]">{{ row.schemeName ?? '–' }}</td>
+                }
+                <td class="px-4 py-2 text-[0.8125rem]">
+                  {{ (village() ? row.villageName : row.schemeName) ?? '' }}
+                  <div class="text-xs text-muted">{{ row.fileName }}</div>
+                </td>
+                <td class="px-4 py-2 text-[0.8125rem]">
+                  <a
+                    class="hover:underline"
+                    [routerLink]="['/survey/submissions', row.submissionId]"
+                    >{{ row.surveyor }}</a
+                  >
+                </td>
+                <td class="px-4 py-2 text-[0.8125rem] tabular-nums">{{ row.surveyedAt }}</td>
+                <td class="px-4 py-2 text-[0.8125rem]">
+                  {{ row.approvedBy ?? t('Automatically') }}
+                  <div class="text-xs text-muted tabular-nums">{{ row.approvedAt ?? '' }}</div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="village() ? 7 : 6">
+                  <app-list-state [loading]="loading()" [text]="t('No surveyed plot matches.')" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <table class="w-full min-w-200 border-collapse text-sm">
+          <thead>
+            <tr
+              class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+            >
+              <th class="px-4 py-2.5">{{ t('Plot') }}</th>
+              <th class="px-4 py-2.5">{{ village() ? t('Village, file') : t('Scheme, file') }}</th>
+              <th class="px-4 py-2.5">{{ t('Status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of pendingRows(); track row.layerId + ':' + row.featureId) {
+              <tr class="border-b border-line align-top">
+                <td class="px-4 py-2">
+                  <a
+                    class="font-semibold whitespace-nowrap text-accent-ink hover:underline"
+                    [routerLink]="['/survey/plots', row.layerId, row.featureId]"
+                    >{{ t('Plot {0}', row.plotNo ?? '#' + row.featureId) }}</a
+                  >
+                </td>
+                <td class="px-4 py-2 text-[0.8125rem]">
+                  {{ (village() ? row.villageName : row.schemeName) ?? '' }}
+                  <div class="text-xs text-muted">
+                    {{ village() && row.schemeName ? row.schemeName + ' · ' : ''
+                    }}{{ row.fileName }}
+                  </div>
+                </td>
+                <td class="px-4 py-2 text-[0.8125rem]">{{ pendingLabel(row) }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3">
+                  <app-list-state
+                    [loading]="loading()"
+                    [text]="paging.q() ? t('No plot matches.') : t('Every plot here is surveyed.')"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+    <app-pager [paging]="paging" [busy]="loading()" />
+  </section>
+</div>

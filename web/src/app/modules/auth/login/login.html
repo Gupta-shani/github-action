@@ -1,0 +1,201 @@
+<app-auth-stage>
+  <!-- The card, field frames, icons, button fill and divider are part of the picture. The OTP and access steps
+       cover the drawn frames with their own, on top of the picture (dark theme: in the dark card's colours). -->
+  @if (otpStep() || selection()) {
+    <div class="patch" aria-hidden="true"></div>
+  }
+  @if (otpStep() || selection()) {
+    <div class="frame frame-1" aria-hidden="true">
+      @if (selection()) {
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#223e5c"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4.5 20 C5.5 15.5 8.5 14 12 14 C15.5 14 18.5 15.5 19.5 20" />
+        </svg>
+      } @else {
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#223e5c"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+          <path d="M10.5 18.5 H13.5" />
+        </svg>
+      }
+    </div>
+  }
+
+  <main id="main" class="card" [class.leaving]="leaving()">
+    <h2 class="lg-in lg-d3 title">
+      {{
+        selection() ? t('Choose your access') : otpStep() ? t('Enter the OTP') : t('Welcome back')
+      }}
+    </h2>
+
+    @if (message(); as m) {
+      <div class="alert" [class.warn]="m.warn" role="alert">{{ t.any(m.text) }}</div>
+    } @else {
+      <p class="lg-in lg-d3 lead" [class.two-lines]="otpStep()">
+        {{
+          selection()
+            ? t('Choose the access to sign in with')
+            : otpStep()
+              ? t(
+                  'A 6-digit OTP was sent to {0}. It is valid for 5 minutes.',
+                  otpStep()!.mobileHint
+                )
+              : t('Sign in to access maps and spatial data')
+        }}
+      </p>
+    }
+
+    @if (selection(); as choice) {
+      <form [formGroup]="pick" (ngSubmit)="choose(choice)">
+        <label class="sr-only" for="assignment">{{ t('Sign in as') }}</label>
+        <select id="assignment" class="field-1 control pick" formControlName="assignmentId">
+          @for (a of choice.assignments; track a.assignmentId) {
+            <option [ngValue]="a.assignmentId">{{ a.roleName }} · {{ a.nodeName }}</option>
+          }
+        </select>
+        <button class="gs-link link-right" type="button" (click)="back()">
+          {{ t('Back to sign in') }}
+        </button>
+        <button class="gs-btn" type="submit" [disabled]="busy()">
+          <span class="lg-sheen" aria-hidden="true"></span>
+          <span class="btn-label">{{ busy() ? t('Signing in…') : t('Continue') }}</span>
+        </button>
+      </form>
+    } @else if (otpStep(); as step) {
+      <form [formGroup]="otpForm" (ngSubmit)="verifyOtp(step)" novalidate>
+        <label class="sr-only" for="otp">{{ t('OTP') }}</label>
+        <input
+          id="otp"
+          class="field-1 control otp"
+          [class.bad]="code.invalid && code.touched"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="one-time-code"
+          formControlName="code"
+          [placeholder]="t('6-digit OTP')"
+          [attr.aria-invalid]="code.invalid && code.touched"
+        />
+        <button
+          class="gs-link link-left"
+          type="button"
+          [disabled]="busy() || resendIn() > 0"
+          (click)="resend()"
+        >
+          {{ resendIn() > 0 ? t('Send again in {0} s', resendIn()) : t('Send again') }}
+        </button>
+        <button class="gs-link link-right" type="button" (click)="back()">
+          {{ t('Back to sign in') }}
+        </button>
+        <button class="gs-btn" type="submit" [disabled]="busy()">
+          <span class="lg-sheen" aria-hidden="true"></span>
+          <span class="btn-label">{{ busy() ? t('Signing in…') : t('Verify and sign in') }}</span>
+        </button>
+      </form>
+    } @else {
+      <form [formGroup]="credentials" (ngSubmit)="signIn()" novalidate>
+        <label class="gs-field field-1" [class.bad]="showError('username')">
+          <span class="sr-only">{{ t('Username') }}</span>
+          <input
+            id="username"
+            class="gs-input"
+            type="text"
+            maxlength="20"
+            formControlName="username"
+            autocomplete="username"
+            [placeholder]="t('Username')"
+            [attr.aria-invalid]="showError('username')"
+          />
+        </label>
+        <div class="gs-field field-2" [class.bad]="showError('password')">
+          <label class="sr-only" for="password">{{ t('Password') }}</label>
+          <input
+            id="password"
+            class="gs-input pw"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            maxlength="64"
+            autocomplete="current-password"
+            [placeholder]="t('Password')"
+            [attr.aria-invalid]="showError('password')"
+            (keydown)="checkCaps($event)"
+            (keyup)="checkCaps($event)"
+          />
+          <button
+            type="button"
+            class="gs-eye"
+            [attr.aria-label]="showPassword() ? t('Hide password') : t('Show password')"
+            [attr.aria-pressed]="showPassword()"
+            (click)="showPassword.set(!showPassword())"
+          >
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M2 12 C4.5 7.5 8 5.5 12 5.5 C16 5.5 19.5 7.5 22 12 C19.5 16.5 16 18.5 12 18.5 C8 18.5 4.5 16.5 2 12 Z"
+              />
+              <circle cx="12" cy="12" r="3.2" />
+              @if (!showPassword()) {
+                <path d="M4 3.5 L20 20.5" />
+              }
+            </svg>
+          </button>
+        </div>
+        <a
+          class="gs-link link-right"
+          routerLink="/forgot-password"
+          [state]="{ username: credentials.controls.username.value.trim() }"
+          >{{ t('Forgot password?') }}</a
+        >
+        <button class="gs-btn" type="submit" [disabled]="busy()">
+          <span class="lg-sheen" aria-hidden="true"></span>
+          <span class="btn-label">{{ busy() ? t('Signing in…') : t('Sign in') }}</span>
+          @if (!busy()) {
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 12 H19 M13 6 L19 12 L13 18" />
+            </svg>
+          }
+        </button>
+      </form>
+    }
+
+    <div class="or" aria-hidden="true">{{ t('OR') }}</div>
+    <div class="secure" [title]="t('Secure, encrypted connection. Authorised users only.')">
+      {{ t('Secure access') }}
+    </div>
+  </main>
+</app-auth-stage>

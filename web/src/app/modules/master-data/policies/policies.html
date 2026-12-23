@@ -1,0 +1,566 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Policies')"
+    [sub]="
+      t(
+        'Extra rules that can only take access away, on top of what the role allows. A new version is in force as soon as it is saved.'
+      )
+    "
+  />
+
+  @if (error()) {
+    <p class="field-error" role="alert">{{ t.any(error()) }}</p>
+  }
+
+  <div class="flex flex-wrap items-start gap-5">
+    <section
+      class="panel flex min-w-[min(18rem,100%)] flex-[1_1_18rem] flex-col gap-2 !p-3"
+      [attr.aria-label]="t('Policies')"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <span class="text-sm font-semibold">{{ t('Policies') }}</span>
+        @if (canCreate()) {
+          <button type="button" class="btn-primary" (click)="openNew()">
+            {{ t('Add policy') }}
+          </button>
+        }
+      </div>
+      <div class="flex flex-col gap-1.5 px-1">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-search">{{
+          t('Search policies')
+        }}</label>
+        <input
+          id="policy-search"
+          class="text-input"
+          type="search"
+          maxlength="100"
+          [placeholder]="t('Name, code, permission, role or user')"
+          #q
+          (input)="paging.search(q.value)"
+        />
+      </div>
+      @for (policy of policies() ?? []; track policy.id) {
+        <button
+          type="button"
+          class="flex min-h-13 w-full cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border px-3 py-2 text-left hover:bg-hover"
+          [class]="
+            policy.id === selected()?.id ? 'border-accent-ink bg-tint' : 'border-transparent'
+          "
+          [attr.aria-pressed]="policy.id === selected()?.id"
+          (click)="select(policy)"
+        >
+          <span class="text-sm font-medium">{{ policy.name }}</span>
+          <span class="text-xs text-muted">
+            {{ policy.permission ?? t('Every permission') }} ·
+            {{ inForce(policy) ? t('In force') : t('Not in force') }}
+          </span>
+        </button>
+      } @empty {
+        <app-list-state
+          [loading]="policies() === null"
+          [text]="t('No policy matches the search.')"
+        />
+      }
+      <div class="-mx-3 -mb-3"><app-pager [paging]="paging" /></div>
+    </section>
+
+    @if (selected(); as policy) {
+      <div class="flex min-w-0 flex-[999_1_34rem] flex-col gap-5">
+        <section class="panel flex flex-col gap-1" [attr.aria-label]="policy.name">
+          <h2 class="font-display text-lg font-semibold">{{ policy.name }}</h2>
+          <p class="text-[0.8125rem] text-muted">{{ policy.code }}</p>
+          @if (policy.description) {
+            <p class="text-[0.8125rem]">{{ policy.description }}</p>
+          }
+          <p class="text-sm">
+            {{
+              policy.effect === 'DENY'
+                ? t('Access is refused when the rule is true.')
+                : t('Access is refused unless the rule is true.')
+            }}
+          </p>
+          <dl class="mt-1 grid gap-x-6 gap-y-1 text-[0.8125rem] sm:grid-cols-2">
+            <div class="flex gap-2">
+              <dt class="text-muted">{{ t('Permission') }}:</dt>
+              <dd class="font-medium">{{ policy.permission ?? t('Every permission') }}</dd>
+            </div>
+            <div class="flex gap-2">
+              <dt class="text-muted">{{ t('Role') }}:</dt>
+              <dd class="font-medium">{{ policy.roleName ?? t('Every role') }}</dd>
+            </div>
+            <div class="flex gap-2">
+              <dt class="text-muted">{{ t('User') }}:</dt>
+              <dd class="font-medium">{{ policy.userName ?? t('Every user') }}</dd>
+            </div>
+            <div class="flex gap-2">
+              <dt class="text-muted">{{ t('Place') }}:</dt>
+              <dd class="font-medium">{{ policy.nodeName ?? t('Every place') }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="panel !p-0" [attr.aria-label]="t('Versions')">
+          <h3 class="px-4 pt-4 pb-3 text-sm font-semibold">{{ t('Versions') }}</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-180 border-collapse text-sm">
+              <thead>
+                <tr
+                  class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+                >
+                  <th class="px-4 py-2.5">{{ t('Version') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Status') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Written by') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Reason') }}</th>
+                  <th class="px-4 py-2.5">
+                    <span class="sr-only">{{ t('Actions') }}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of policy.versions; track item.id) {
+                  <tr class="border-b border-line align-top">
+                    <td class="px-4 py-2 font-semibold tabular-nums">{{ item.no }}</td>
+                    <td class="px-4 py-2">
+                      <span
+                        class="tag"
+                        [class]="
+                          item.status === 'ACTIVE' ? 'bg-tint text-good' : 'bg-hover text-muted'
+                        "
+                        >{{ item.status === 'ACTIVE' ? t('In force') : t('Retired') }}</span
+                      >
+                    </td>
+                    <td class="px-4 py-2 text-[0.8125rem]">{{ item.author }}</td>
+                    <td class="px-4 py-2 text-[0.8125rem]">{{ item.reason }}</td>
+                    <td class="px-4 py-2">
+                      <span class="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          class="btn-sm"
+                          [attr.aria-label]="t('Open version {0}', item.no)"
+                          (click)="openVersion(item)"
+                        >
+                          {{ t('Open') }}
+                        </button>
+                        @if (item.status === 'ACTIVE' && canSwitchOff()) {
+                          <button
+                            type="button"
+                            class="btn-sm btn-sm-danger"
+                            [attr.aria-label]="t('Switch off version {0}', item.no)"
+                            (click)="ask(item)"
+                          >
+                            {{ t('Switch off') }}
+                          </button>
+                        }
+                      </span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="px-4 py-6 text-center text-muted">
+                      {{
+                        t('No version yet. This policy refuses nothing until a version is written.')
+                      }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (message()) {
+            <p class="px-4 py-3 text-[0.8125rem] font-medium text-good" role="status">
+              {{ t.any(message()) }}
+            </p>
+          }
+        </section>
+
+        <section class="panel flex flex-col gap-4" [attr.aria-label]="t('Rule')">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold">{{ t('Rule') }}</h3>
+              <p class="text-[0.8125rem] text-muted">
+                {{ t('It starts from the version you opened. Saving always makes a new version.') }}
+              </p>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-[0.8125rem] font-medium text-label" for="rule-mode">{{
+                t('Must hold')
+              }}</label>
+              <select id="rule-mode" #mode [value]="rule().mode" (change)="setMode(mode.value)">
+                <option value="all" [selected]="rule().mode === 'all'">
+                  {{ t('All conditions') }}
+                </option>
+                <option value="any" [selected]="rule().mode === 'any'">
+                  {{ t('Any condition') }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          @if (nested()) {
+            <div class="flex flex-col gap-1.5">
+              <p class="text-[0.8125rem] font-medium text-warn">
+                {{
+                  t(
+                    'This version has conditions inside conditions, which this screen cannot edit. It is shown as stored:'
+                  )
+                }}
+              </p>
+              <pre
+                class="overflow-x-auto rounded-[10px] border border-line bg-surface-2 p-3 text-xs"
+                >{{ nested() }}</pre>
+            </div>
+          }
+
+          <div class="flex flex-col gap-2">
+            @for (line of rule().conditions; track $index) {
+              <div class="flex flex-wrap items-center gap-2">
+                <select
+                  class="min-w-52 flex-[2_1_13rem]"
+                  #attr
+                  [attr.aria-label]="t('Attribute of condition {0}', $index + 1)"
+                  (change)="changeCondition($index, { attr: attr.value })"
+                >
+                  @for (attribute of attributes(); track attribute.key) {
+                    <option [value]="attribute.key" [selected]="attribute.key === line.attr">
+                      {{ t.any(attributeName(attribute.key)) }}
+                    </option>
+                  }
+                </select>
+                <select
+                  class="min-w-36 flex-[1_1_9rem]"
+                  #op
+                  [attr.aria-label]="t('Comparison of condition {0}', $index + 1)"
+                  (change)="changeCondition($index, { op: op.value })"
+                >
+                  @for (operator of operators; track operator[0]) {
+                    <option [value]="operator[0]" [selected]="operator[0] === line.op">
+                      {{ t.any(operator[1]) }}
+                    </option>
+                  }
+                </select>
+                <select
+                  class="min-w-36 flex-[1_1_9rem]"
+                  #kind
+                  [attr.aria-label]="t('Compare condition {0} with', $index + 1)"
+                  (change)="
+                    changeCondition($index, { kind: kind.value === 'ref' ? 'ref' : 'value' })
+                  "
+                >
+                  <option value="value" [selected]="line.kind === 'value'">
+                    {{ t('this value') }}
+                  </option>
+                  <option value="ref" [selected]="line.kind === 'ref'">
+                    {{ t('another attribute') }}
+                  </option>
+                </select>
+                @if (line.kind === 'ref') {
+                  <select
+                    class="min-w-52 flex-[2_1_13rem]"
+                    #ref
+                    [attr.aria-label]="t('Other attribute of condition {0}', $index + 1)"
+                    (change)="changeCondition($index, { ref: ref.value })"
+                  >
+                    @for (attribute of attributes(); track attribute.key) {
+                      @if (attribute.key !== line.attr) {
+                        <option [value]="attribute.key" [selected]="attribute.key === line.ref">
+                          {{ t.any(attributeName(attribute.key)) }}
+                        </option>
+                      }
+                    }
+                  </select>
+                } @else if (typeOf(line.attr) === 'boolean') {
+                  <select
+                    class="min-w-28 flex-[1_1_7rem]"
+                    #flag
+                    [attr.aria-label]="t('Value of condition {0}', $index + 1)"
+                    (change)="changeCondition($index, { value: flag.value })"
+                  >
+                    <option value="true" [selected]="line.value === 'true'">{{ t('yes') }}</option>
+                    <option value="false" [selected]="line.value !== 'true'">{{ t('no') }}</option>
+                  </select>
+                } @else {
+                  <input
+                    class="text-input min-w-36 flex-[2_1_9rem]"
+                    #value
+                    [value]="line.value"
+                    [attr.aria-label]="t('Value of condition {0}', $index + 1)"
+                    [placeholder]="
+                      line.op === 'in' || line.op === 'nin'
+                        ? t('values, separated by commas')
+                        : typeOf(line.attr) === 'number'
+                          ? t('a number')
+                          : t('value')
+                    "
+                    (input)="changeCondition($index, { value: value.value })"
+                  />
+                }
+                <button
+                  type="button"
+                  class="btn-sm btn-sm-danger"
+                  [attr.aria-label]="t('Remove condition {0}', $index + 1)"
+                  (click)="removeCondition($index)"
+                >
+                  {{ t('Remove') }}
+                </button>
+              </div>
+            } @empty {
+              <p class="text-[0.8125rem] text-muted">{{ t('No conditions yet.') }}</p>
+            }
+            <div>
+              <button type="button" class="btn-sm" (click)="addCondition()">
+                {{ t('Add condition') }}
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-[10px] bg-surface-2 px-4 py-3">
+            <span class="text-xs font-semibold text-muted uppercase">{{ t('In words') }}</span>
+            <p class="text-sm" id="rule-sentence">
+              {{ policy.effect === 'DENY' ? t('Refuse when:') : t('Refuse unless:') }}
+              {{ sentence() }}
+            </p>
+          </div>
+
+          @if (canCreate()) {
+            <form
+              class="flex flex-col gap-4"
+              [formGroup]="version"
+              (ngSubmit)="saveVersion()"
+              novalidate
+              autocomplete="off"
+            >
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-[0.8125rem] font-medium text-label" for="rule-mask">{{
+                    t('Hide these columns (optional)')
+                  }}</label>
+                  <input
+                    id="rule-mask"
+                    class="text-input"
+                    formControlName="maskColumns"
+                    placeholder="mobile, email"
+                  />
+                  @if (
+                    version.controls.maskColumns.touched && version.controls.maskColumns.invalid
+                  ) {
+                    <span class="field-error">{{
+                      t('Enter column names in small letters, separated by commas.')
+                    }}</span>
+                  }
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-[0.8125rem] font-medium text-label" for="rule-max-rows">{{
+                    t('Most rows in one answer (optional)')
+                  }}</label>
+                  <input
+                    id="rule-max-rows"
+                    class="text-input"
+                    formControlName="maxRows"
+                    inputmode="numeric"
+                  />
+                  @if (version.controls.maxRows.touched && version.controls.maxRows.invalid) {
+                    <span class="field-error">{{ t('Enter a whole number.') }}</span>
+                  }
+                </div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[0.8125rem] font-medium text-label" for="rule-reason">{{
+                  t('Reason for this version')
+                }}</label>
+                <input
+                  id="rule-reason"
+                  class="text-input"
+                  formControlName="reason"
+                  maxlength="500"
+                />
+                @if (version.controls.reason.touched && version.controls.reason.invalid) {
+                  <span class="field-error">{{ t('Enter the reason.') }}</span>
+                }
+              </div>
+              @if (ruleError()) {
+                <p class="field-error" role="alert">
+                  {{ t.any(ruleError()) }}
+                </p>
+              }
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <span class="text-[0.8125rem] text-muted">{{
+                  t(
+                    'If a value the rule needs is missing when someone asks for access, access is refused.'
+                  )
+                }}</span>
+                <button type="submit" class="btn-primary" [disabled]="busy()">
+                  {{ t('Save as new version') }}
+                </button>
+              </div>
+            </form>
+          }
+        </section>
+      </div>
+    }
+  </div>
+</div>
+
+<dialog
+  #newDialog
+  class="m-auto w-[min(720px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="policy-form-title"
+>
+  <app-dialog-close />
+  <h2 id="policy-form-title" class="mb-1 font-display text-lg font-semibold">
+    {{ t('Create policy') }}
+  </h2>
+  <p class="mb-4 text-[0.8125rem] text-muted">
+    {{
+      t('What a policy is aimed at cannot be changed later. A different aim is a different policy.')
+    }}
+  </p>
+  <form
+    class="flex flex-col gap-4"
+    [formGroup]="form"
+    (ngSubmit)="create()"
+    novalidate
+    autocomplete="off"
+  >
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-code">{{
+          t('Code')
+        }}</label>
+        <input
+          id="policy-code"
+          class="text-input"
+          formControlName="code"
+          maxlength="50"
+          (input)="upperCaseCode()"
+        />
+        @if (form.controls.code.touched && form.controls.code.invalid) {
+          <span class="field-error">{{
+            t('Enter a code: capital letters, digits and underscores, starting with a letter.')
+          }}</span>
+        }
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-name">{{
+          t('Name')
+        }}</label>
+        <input id="policy-name" class="text-input" formControlName="name" maxlength="200" />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <span class="field-error">{{ t('Enter the name.') }}</span>
+        }
+      </div>
+      <div class="flex flex-col gap-1.5 sm:col-span-2">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-description">{{
+          t('Description')
+        }}</label>
+        <input
+          id="policy-description"
+          class="text-input"
+          formControlName="description"
+          maxlength="500"
+        />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-effect">{{
+          t('Kind of rule')
+        }}</label>
+        <select id="policy-effect" formControlName="effect">
+          <option value="DENY">{{ t('Refuse when the rule is true') }}</option>
+          <option value="REQUIRE">{{ t('Refuse unless the rule is true') }}</option>
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-permission">{{
+          t('Permission')
+        }}</label>
+        <select id="policy-permission" formControlName="permission">
+          <option value="">{{ t('Every permission') }}</option>
+          @for (item of options().permissions; track item.code) {
+            <option [value]="item.code">{{ item.code }}</option>
+          }
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-role">{{
+          t('Role')
+        }}</label>
+        <select id="policy-role" formControlName="roleId">
+          <option value="">{{ t('Every role') }}</option>
+          @for (item of options().roles; track item.id) {
+            <option [value]="item.id">{{ item.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-user">{{
+          t('User')
+        }}</label>
+        <select id="policy-user" formControlName="userId">
+          <option value="">{{ t('Every user') }}</option>
+          @for (item of options().users; track item.id) {
+            <option [value]="item.id">{{ item.name }} ({{ item.username }})</option>
+          }
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5 sm:col-span-2">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-node">{{
+          t('Place')
+        }}</label>
+        <select id="policy-node" formControlName="nodeCd">
+          <option value="">{{ t('Every place') }}</option>
+          @for (item of options().nodes; track item.cd) {
+            <option [value]="item.cd">{{ item.path.join(' / ') }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    @if (dialogError()) {
+      <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+    }
+    <div class="flex flex-wrap justify-end gap-2.5">
+      <button type="button" class="btn-sm" (click)="close()">{{ t('Cancel') }}</button>
+      <button type="submit" class="btn-primary" [disabled]="busy()">{{ t('Create') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog
+  #switchOffDialog
+  class="m-auto w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="policy-switch-off-title"
+  (close)="switchingOff.set(null)"
+>
+  <app-dialog-close />
+  @if (switchingOff()) {
+    <div class="flex flex-col gap-4">
+      <h2 id="policy-switch-off-title" class="font-display text-lg font-semibold">
+        {{ t('Switch off this policy?') }}
+      </h2>
+      <p class="text-sm">
+        {{ t('It will refuse nothing until a new version is saved. Nothing is deleted.') }}
+      </p>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="policy-switch-off-reason">{{
+          t('Reason')
+        }}</label>
+        <input
+          id="policy-switch-off-reason"
+          class="text-input"
+          [formControl]="reason"
+          maxlength="500"
+        />
+        @if (reason.touched && reason.invalid) {
+          <span class="field-error">{{ t('Enter the reason.') }}</span>
+        }
+      </div>
+      @if (dialogError()) {
+        <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+      }
+      <div class="flex justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="close()">{{ t('Cancel') }}</button>
+        <button type="button" class="btn-danger" [disabled]="busy()" (click)="switchOff()">
+          {{ t('Switch off') }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

@@ -1,0 +1,405 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Roles')"
+    [sub]="
+      t(
+        'Create roles and tick what each role may do. Every user who holds the role gets exactly this resources access.'
+      )
+    "
+  />
+
+  <section class="panel !p-0" [attr.aria-label]="t('Roles')">
+    <div class="flex flex-wrap items-end justify-between gap-3 p-4">
+      <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="role-search">{{
+          t('Search roles')
+        }}</label>
+        <input
+          id="role-search"
+          class="text-input"
+          type="search"
+          maxlength="100"
+          [placeholder]="t('Code, name or description')"
+          #q
+          (input)="paging.search(q.value)"
+        />
+      </div>
+      @if (canCreate()) {
+        <button type="button" class="btn-primary" (click)="open('new')">{{ t('Add role') }}</button>
+      }
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">{{ t.any(error()) }}</p>
+    }
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-220 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="w-20 px-4 py-2.5">{{ t('Sr. No') }}</th>
+            <th class="px-4 py-2.5">{{ t('Code') }}</th>
+            <th class="px-4 py-2.5">{{ t('Name') }}</th>
+            <th class="px-4 py-2.5">{{ t('Description') }}</th>
+            <th class="px-4 py-2.5 text-right">{{ t('Mapped resources') }}</th>
+            <th class="px-4 py-2.5 text-right">{{ t('Users') }}</th>
+            <th class="px-4 py-2.5">{{ t('Status') }}</th>
+            <th class="px-4 py-2.5">
+              <span class="sr-only">{{ t('Actions') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows() ?? []; track row.id) {
+            <tr class="border-b border-line">
+              <td class="px-4 py-2 tabular-nums">{{ paging.firstSerial() + $index }}</td>
+              <td class="px-4 py-2 font-semibold">
+                {{ row.code }}
+                @if (row.system) {
+                  <span
+                    class="ml-1.5 rounded-full bg-tint px-2 py-0.5 text-[0.6875rem] font-semibold text-accent-ink"
+                    >{{ t('System') }}</span
+                  >
+                }
+              </td>
+              <td class="px-4 py-2">{{ row.name }}</td>
+              <td class="px-4 py-2 text-[0.8125rem] text-muted">{{ row.description || '-' }}</td>
+              <td class="px-4 py-2 text-right tabular-nums">
+                <button
+                  type="button"
+                  class="min-h-9 min-w-9 cursor-pointer rounded-md px-2 font-semibold text-accent-ink underline decoration-dotted underline-offset-4 hover:bg-hover"
+                  [attr.aria-label]="t('Show mapped resources of {0}', row.code)"
+                  (click)="showMapped(row)"
+                >
+                  {{ row.permissions.length }}
+                </button>
+              </td>
+              <td class="px-4 py-2 text-right tabular-nums">
+                <button
+                  type="button"
+                  class="min-h-9 min-w-9 cursor-pointer rounded-md px-2 font-semibold text-accent-ink underline decoration-dotted underline-offset-4 hover:bg-hover"
+                  [attr.aria-label]="t('Show users of {0}', row.code)"
+                  (click)="showUsers(row)"
+                >
+                  {{ row.users }}
+                </button>
+              </td>
+              <td
+                class="px-4 py-2 text-[0.8125rem] font-medium"
+                [class.text-good]="row.active"
+                [class.text-muted]="!row.active"
+              >
+                {{ row.active ? t('Active') : t('Inactive') }}
+              </td>
+              <td class="px-4 py-2">
+                <span class="flex justify-end gap-1.5">
+                  <button
+                    type="button"
+                    class="btn-sm"
+                    [attr.aria-label]="t('View {0}', row.code)"
+                    (click)="view(row)"
+                  >
+                    {{ t('View') }}
+                  </button>
+                  @if (canUpdate() && !row.system) {
+                    <button
+                      type="button"
+                      class="btn-sm"
+                      [attr.aria-label]="t('Edit {0}', row.code)"
+                      (click)="open(row)"
+                    >
+                      {{ t('Edit') }}
+                    </button>
+                  }
+                  @if (canDelete() && !row.system && !row.used) {
+                    <button
+                      type="button"
+                      class="btn-sm btn-sm-danger"
+                      [attr.aria-label]="t('Delete {0}', row.code)"
+                      (click)="askDelete(row)"
+                    >
+                      {{ t('Delete') }}
+                    </button>
+                  }
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8">
+                <app-list-state
+                  [loading]="rows() === null"
+                  [text]="t('No role matches the search.')"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+    <p class="px-4 py-3 text-[0.8125rem] text-muted">
+      {{
+        t(
+          'A system role cannot be changed. A role that was given to a user cannot be deleted: make it inactive instead, and its users lose the access at once.'
+        )
+      }}
+    </p>
+  </section>
+</div>
+
+<dialog
+  #formDialog
+  class="m-auto w-[min(720px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="role-form-title"
+  (close)="editing.set(null)"
+>
+  <app-dialog-close />
+  @if (editing(); as current) {
+    <h2 id="role-form-title" class="mb-4 font-display text-lg font-semibold">
+      {{ current === 'new' ? t('Create role') : readOnly() ? t('Role') : t('Update role') }}
+    </h2>
+    <form
+      class="flex flex-col gap-4"
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      novalidate
+      autocomplete="off"
+    >
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="role-code">{{
+            t('Code')
+          }}</label>
+          <input
+            id="role-code"
+            class="text-input"
+            formControlName="code"
+            maxlength="50"
+            (input)="upperCaseCode()"
+          />
+          @if (form.controls.code.touched && form.controls.code.invalid) {
+            <span class="field-error">{{
+              t('Enter a code: capital letters, digits and underscores, starting with a letter.')
+            }}</span>
+          } @else if (current === 'new') {
+            <span class="text-xs text-muted">{{ t('The code cannot be changed later.') }}</span>
+          }
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="role-name">{{
+            t('Name')
+          }}</label>
+          <input id="role-name" class="text-input" formControlName="name" maxlength="100" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <span class="field-error">{{ t('Enter the name.') }}</span>
+          }
+        </div>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="role-description">{{
+          t('Description')
+        }}</label>
+        <input
+          id="role-description"
+          class="text-input"
+          formControlName="description"
+          maxlength="500"
+        />
+      </div>
+      @if (current !== 'new') {
+        <label class="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" class="size-[18px] accent-accent" formControlName="active" />
+          {{ t('Active') }}
+        </label>
+      }
+
+      <fieldset class="flex flex-col gap-3 border-t border-line-soft pt-4" [disabled]="readOnly()">
+        <legend class="sr-only">{{ t('What this role may do') }}</legend>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm font-semibold" aria-hidden="true">{{
+            t('What this role may do')
+          }}</span>
+          <span class="text-[0.8125rem] text-muted">{{
+            t('{0} resources access selected', picked().size)
+          }}</span>
+        </div>
+        <div class="overflow-hidden rounded-[10px] border border-line">
+          @for (resource of groups(); track resource.code) {
+            <div class="flex flex-col gap-1 border-b border-line-soft px-4 py-2 last:border-b-0">
+              <label class="flex min-h-9 items-center gap-2.5 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  class="size-[18px] accent-accent"
+                  [checked]="allPicked(resource)"
+                  [attr.aria-label]="t('All actions of {0}', t.any(resource.name))"
+                  (change)="toggleAll(resource)"
+                />
+                {{ t.any(resource.name) }}
+                <span class="text-xs font-normal text-muted">{{ resource.code }}</span>
+              </label>
+              <div class="flex flex-wrap gap-x-5 gap-y-1 pl-7">
+                @for (action of resource.actions; track action.code) {
+                  <label class="flex min-h-9 items-center gap-1.5 text-[0.8125rem]">
+                    <input
+                      type="checkbox"
+                      class="size-[18px] accent-accent"
+                      [id]="'perm-' + action.code"
+                      [checked]="picked().has(action.code)"
+                      (change)="toggle(action.code)"
+                    />
+                    {{ t.any(action.name) }}
+                  </label>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </fieldset>
+
+      @if (dialogError()) {
+        <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+      }
+      <div class="flex flex-wrap justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="close()">
+          {{ readOnly() ? t('Close') : t('Cancel') }}
+        </button>
+        @if (!readOnly()) {
+          <button type="submit" class="btn-primary" [disabled]="busy()">
+            {{ current === 'new' ? t('Create') : t('Update') }}
+          </button>
+        }
+      </div>
+    </form>
+  }
+</dialog>
+
+<dialog
+  #deleteDialog
+  class="m-auto w-[min(440px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="role-delete-title"
+  (close)="deleting.set(null)"
+>
+  <app-dialog-close />
+  <div class="flex flex-col gap-4">
+    <h2 id="role-delete-title" class="font-display text-lg font-semibold">
+      {{ t('Delete role?') }}
+    </h2>
+    <p class="text-sm">
+      {{ t('Are you sure you want to delete') }} <strong>{{ deleting()?.name }}</strong
+      >{{ t('? Its resources access is removed with it.') }}
+    </p>
+    @if (dialogError()) {
+      <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+    }
+    <div class="flex justify-end gap-2.5">
+      <button type="button" class="btn-sm" (click)="close()">{{ t('Cancel') }}</button>
+      <button type="button" class="btn-danger" [disabled]="busy()" (click)="remove()">
+        {{ t('Delete') }}
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<dialog
+  #mappedDialog
+  class="m-auto w-[min(560px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="role-mapped-title"
+  (close)="mapped.set(null)"
+>
+  <app-dialog-close />
+  @if (mapped(); as role) {
+    <div class="flex flex-col gap-4">
+      <div>
+        <h2 id="role-mapped-title" class="font-display text-lg font-semibold">
+          {{ t('Mapped resources') }}
+        </h2>
+        <p class="text-[0.8125rem] text-muted">{{ role.name }} · {{ role.code }}</p>
+      </div>
+      <div class="overflow-hidden rounded-[10px] border border-line">
+        @for (resource of mappedResources(); track resource.code) {
+          <div
+            class="flex flex-wrap gap-x-4 gap-y-1 border-b border-line-soft px-4 py-2 text-[0.8125rem] last:border-b-0"
+          >
+            <span class="min-w-44 font-medium">
+              {{ t.any(resource.name) }}
+              <span class="text-xs font-normal text-muted">{{ resource.code }}</span>
+            </span>
+            <span class="flex flex-wrap gap-x-3 text-accent-ink">
+              @for (action of resource.actions; track action.code) {
+                <span>{{ t.any(action.name) }}</span>
+              }
+            </span>
+          </div>
+        } @empty {
+          <p class="px-4 py-3 text-[0.8125rem] text-muted">
+            {{ t('This role has no mapped resources yet.') }}
+          </p>
+        }
+      </div>
+      <button type="button" class="btn-primary" (click)="mappedDialog.close()">
+        {{ t('Close') }}
+      </button>
+    </div>
+  }
+</dialog>
+
+<dialog
+  #usersDialog
+  class="m-auto w-[min(640px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="role-users-title"
+  (close)="usersOf.set(null)"
+>
+  <app-dialog-close />
+  @if (usersOf(); as role) {
+    <div class="flex flex-col gap-4">
+      <div>
+        <h2 id="role-users-title" class="font-display text-lg font-semibold">
+          {{ t('Users of the role') }}
+        </h2>
+        <p class="text-[0.8125rem] text-muted">{{ role.name }} · {{ role.code }}</p>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="role-users-search">{{
+          t('Search users')
+        }}</label>
+        <input
+          id="role-users-search"
+          class="text-input"
+          type="search"
+          #userSearch
+          (input)="usersPaging.search(userSearch.value)"
+        />
+      </div>
+      @if (usersError()) {
+        <p class="field-error" role="alert">{{ t.any(usersError()) }}</p>
+      } @else if (roleUsers() === null) {
+        <p class="flex items-center gap-2 text-[0.8125rem] text-muted" role="status">
+          <span class="loader" aria-hidden="true"></span>{{ t('Loading…') }}
+        </p>
+      } @else {
+        <div class="overflow-hidden rounded-[10px] border border-line">
+          @for (user of roleUsers(); track user.assignmentId) {
+            <div
+              class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-b border-line-soft px-4 py-2 text-[0.8125rem] last:border-b-0"
+            >
+              <span class="font-medium">
+                {{ user.userName }}
+                <span class="text-xs font-normal text-muted">{{ user.username }}</span>
+              </span>
+              <span class="text-muted">{{ user.places ?? t('Not placed yet') }}</span>
+            </div>
+          } @empty {
+            <p class="px-4 py-3 text-[0.8125rem] text-muted">
+              {{ t('No user holds this role now.') }}
+            </p>
+          }
+        </div>
+        <app-pager [paging]="usersPaging" />
+      }
+      <button type="button" class="btn-primary" (click)="usersDialog.close()">
+        {{ t('Close') }}
+      </button>
+    </div>
+  }
+</dialog>

@@ -1,0 +1,759 @@
+/*
+ * The sign-in picture, value for value from the canvas boards Main (light), Main-dark and Forgot-Password: a fixed
+ * 1672 x 941 stage scaled to the window (auth-stage.ts). Pictures are in public/auth-art (bg-clean = the photo without the drawn card, logo and icons; made from the canvas art).
+ */
+:host {
+  display: block;
+  /* Fit: exactly the window, never a page scrollbar (rounding cannot add one). */
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.fit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #1d4b5e;
+}
+
+:host-context([data-theme='dark']) .fit {
+  background-color: #0b2838;
+}
+
+/* Both layers are the 1672 x 941 design space; .bg is scaled to cover the window, .stage to fit in it. */
+.layer {
+  position: absolute;
+  width: 1672px;
+  height: 941px;
+  transform-origin: 0 0;
+}
+
+.bg {
+  transition: opacity 0.6s ease;
+  overflow: hidden;
+  background: url('/auth-art/bg-clean.webp') 0 0 / 1672px 941px no-repeat;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+/* The photo and its moving layers wait for the picture to load, then fade in together with the animations starting. */
+.fit:not(.ready) .bg {
+  opacity: 0;
+}
+
+.fit:not(.ready) .bg * {
+  animation-play-state: paused !important;
+}
+
+/* A computer that cannot keep up keeps the photo, clouds and still river and loses the orbs and pulses (auth-stage.ts: lite). */
+.fit.lite .lg-orb,
+.fit.lite .bg .gs-ping {
+  display: none;
+}
+
+/* An uploaded background fills the window on its own; the moving layers stay over it. */
+.photo {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+.bg.custom {
+  background-image: none;
+}
+
+.stage {
+  font-family: 'Noto Sans', 'Noto Sans Devanagari', 'Segoe UI', Arial, sans-serif;
+  color: #fff;
+}
+
+.card-art {
+  position: absolute;
+  left: 1120px;
+  top: 121px;
+  width: 514px;
+  height: 719px;
+}
+
+.logo {
+  position: absolute;
+  left: 60px;
+  top: 50px;
+  width: 108px;
+  height: 108px;
+  object-fit: contain;
+}
+
+.feat-icon {
+  position: absolute;
+  top: 519px;
+  width: 60px;
+  height: 60px;
+}
+
+.divider {
+  position: absolute;
+  top: 526px;
+  width: 1.5px;
+  height: 44px;
+  background: rgba(200, 245, 238, 0.75);
+}
+
+.dark-card {
+  position: absolute;
+  left: 1120px;
+  top: 121px;
+  width: 514px;
+  height: 719px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #10202b;
+  box-shadow: 0 24px 60px rgba(4, 20, 32, 0.45);
+}
+
+/* white becomes black and shows the dark card colour; the teal drawings turn back to teal */
+.dark-card img {
+  display: block;
+  filter: invert(1) hue-rotate(180deg) brightness(1.15);
+  mix-blend-mode: lighten;
+}
+
+/* the drawings sit under the dark dimming: lift them back so they stay bright and crisp */
+.dark .logo,
+.dark .feat-icon {
+  filter: brightness(2.4);
+}
+
+.dark .divider {
+  filter: brightness(2.4);
+}
+
+.scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 14, 20, 0.62);
+  pointer-events: none;
+}
+
+.dark .scrim {
+  display: block;
+}
+
+/* Clouds drifting over the sky and mist over the fields, each kept to its band by a mask. */
+.cl-c {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  overflow: hidden;
+  mask-repeat: no-repeat;
+  mask-position: 0 0;
+}
+
+.cl-sky {
+  top: 0;
+  width: 1672px;
+  height: 260px;
+  mask-size: 1672px 260px;
+  mask-image: url('/auth-art/mask-sky.png');
+}
+
+.cl-mist {
+  top: 560px;
+  width: 1672px;
+  height: 200px;
+  mask-size: 1672px 200px;
+  mask-image: url('/auth-art/mask-mist.png');
+}
+
+.cl-f {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  will-change: background-position;
+  animation: cl-drift var(--ct) linear infinite;
+}
+
+@keyframes cl-drift {
+  to {
+    background-position-x: var(--cw);
+  }
+}
+
+.cl-f.a {
+  background-image: url('/auth-art/cloud-a.png');
+  background-size: 1300px 325px;
+  --cw: 1300px;
+  --ct: 150s;
+  opacity: 0.78;
+}
+
+.cl-f.b {
+  background-image: url('/auth-art/cloud-b.png');
+  background-size: 900px 225px;
+  background-position: 300px 20px;
+  --cw: 1200px;
+  --ct: 85s;
+  opacity: 0.5;
+}
+
+.cl-f.m {
+  background-image: url('/auth-art/mist.png');
+  background-size: 1100px 275px;
+  --cw: -1100px;
+  --ct: 120s;
+  opacity: 0.34;
+}
+
+/*
+ * The river's moving water, drawn by river-painter.ts on two canvases over the box round every bend (its mirrored copy
+ * right of x 1080 included) and blended with the photo: ripples as overlay, glints and foam as screen. Two blended
+ * pictures instead of 36 masked, blended boxes with 90 sliding layers, which the browser could not redraw every frame
+ * on an ordinary computer: the river blinked.
+ */
+.water {
+  position: absolute;
+  left: 174px;
+  top: 295px;
+  width: 1498px;
+  height: 518px;
+  pointer-events: none;
+}
+
+.water.overlay {
+  mix-blend-mode: overlay;
+}
+
+.water.screen {
+  mix-blend-mode: screen;
+}
+
+.mirror-clip {
+  position: absolute;
+  left: 1080px;
+  top: 0;
+  width: 700px;
+  height: 941px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mirror {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1672px;
+  height: 941px;
+  transform-origin: 0 0;
+  transform: translateX(1080px) scaleX(-1);
+}
+
+/* The password page dims the moving layers in the dark theme. */
+.forgot.dark .cl-c {
+  opacity: 0.4;
+}
+
+.forgot.dark .water.screen {
+  opacity: 0.6;
+}
+
+/* Pulses over the map. */
+.gs-ping {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.gs-ping i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s, 54px);
+  height: calc(var(--s, 54px) * 0.38);
+  margin: calc(var(--s, 54px) * -0.19) 0 0 calc(var(--s, 54px) * -0.5);
+  border-radius: 50%;
+  border: 3px solid var(--c, rgba(255, 255, 255, 0.85));
+  box-shadow: 0 0 12px var(--c, #fff);
+  opacity: 0;
+  animation: gs-ping 4.5s ease-out infinite;
+}
+
+.gs-ping i:nth-child(2) {
+  animation-delay: 1.5s;
+}
+
+.gs-ping i:nth-child(3) {
+  animation-delay: 3s;
+}
+
+.gs-ping b {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c, #fff);
+  box-shadow: 0 0 10px var(--c, #fff);
+  animation: gs-glow 5s ease-in-out infinite;
+}
+
+@keyframes gs-ping {
+  0% {
+    transform: scale(0.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes gs-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+}
+
+/* Soft light drifting over the fields. */
+.lg-orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(30px);
+  animation: lg-drift 14s ease-in-out infinite;
+}
+
+.orb-1 {
+  left: 380px;
+  top: 300px;
+  width: 420px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(111, 214, 207, 0.45), rgba(111, 214, 207, 0) 70%);
+}
+
+.orb-2 {
+  left: 760px;
+  top: 520px;
+  width: 360px;
+  height: 260px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 70%);
+  animation-delay: -6s;
+}
+
+@keyframes lg-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate(60px, 26px) scale(1.15);
+    opacity: 0.85;
+  }
+}
+
+.mini-river {
+  position: absolute;
+  left: 12px;
+  top: -277px;
+  width: 360px;
+  height: 417px;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mr-shadow {
+  stroke: #063542;
+  stroke-width: 22;
+  opacity: 0.35;
+  filter: blur(5px);
+}
+
+.mr-body {
+  stroke: url(#rv-mini-body);
+  stroke-width: 15;
+}
+
+.rv-mini-rip {
+  stroke: #0a4a57;
+  stroke-width: 15;
+  stroke-dasharray: 14 10;
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+  animation: rv-mini-rip 14s linear infinite;
+}
+
+.rv-mini-sp {
+  stroke: rgba(255, 255, 255, 0.95);
+  stroke-width: 3.5;
+  stroke-dasharray: 4 34;
+  opacity: 0.85;
+  mix-blend-mode: screen;
+  animation: rv-mini-sp 2.6s linear infinite;
+}
+
+.rv-mini-sp2 {
+  stroke: rgba(170, 245, 235, 0.9);
+  stroke-width: 2.4;
+  stroke-dasharray: 2 46;
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  animation: rv-mini-sp2 3.8s linear infinite;
+  animation-delay: -1.3s;
+}
+
+@keyframes rv-mini-rip {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+@keyframes rv-mini-sp {
+  to {
+    stroke-dashoffset: -380;
+  }
+}
+
+@keyframes rv-mini-sp2 {
+  to {
+    stroke-dashoffset: -480;
+  }
+}
+
+/* Name, headline, line under it and the three features (their icons are in the picture). */
+.brand {
+  position: absolute;
+  left: 180px;
+  top: 74px;
+  font-size: 38.14px;
+  line-height: 38.14px;
+  font-weight: 700;
+  font-stretch: 90%;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  animation: lg-up 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero {
+  position: absolute;
+  left: 68px;
+  top: 225.9px;
+  margin: 0;
+  font-size: 57.43px;
+  line-height: 68px;
+  font-weight: 700;
+  font-stretch: 96%;
+  white-space: nowrap;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  animation: lg-up 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s both;
+}
+
+.sub {
+  position: absolute;
+  left: 69px;
+  top: 378.9px;
+  margin: 0;
+  font-size: 25.74px;
+  line-height: 36px;
+  font-weight: 400;
+  font-stretch: 96%;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  animation: lg-up 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.55s both;
+}
+
+.dark .brand {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.dark .hero {
+  color: #f1f5f9;
+  text-shadow:
+    0 2px 14px rgba(2, 10, 16, 0.9),
+    0 0 3px rgba(2, 10, 16, 0.7);
+}
+
+.dark .sub {
+  color: #cdd8e3;
+  text-shadow:
+    0 1px 10px rgba(2, 10, 16, 0.9),
+    0 0 3px rgba(2, 10, 16, 0.6);
+}
+
+.dark .brand,
+.dark .feat {
+  text-shadow:
+    0 1px 10px rgba(2, 10, 16, 0.9),
+    0 0 3px rgba(2, 10, 16, 0.6);
+}
+
+.dark .feat-t {
+  color: #e6edf4;
+}
+
+.dark .feat-s {
+  color: #aebccb;
+  opacity: 1;
+}
+
+.feat {
+  position: absolute;
+  top: 577px;
+  width: 165px;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.feat-t {
+  font-size: 17px;
+  line-height: 20px;
+  font-weight: 600;
+  font-stretch: 80%;
+}
+
+.feat-s {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 400;
+  font-stretch: 85%;
+  opacity: 0.85;
+}
+
+/* The password page: its own entry motion and slightly stronger shadows. */
+.forgot .brand {
+  font-size: 38px;
+  line-height: 38px;
+  font-stretch: 100%;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  animation: fp-step 1s both;
+}
+
+.forgot .hero {
+  top: 226px;
+  font-size: 57px;
+  font-stretch: 100%;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  animation: fp-step 1.1s 0.2s both;
+}
+
+.forgot .sub {
+  top: 379px;
+  font-size: 25px;
+  font-stretch: 100%;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  animation: fp-step 1.1s 0.45s both;
+}
+
+.forgot .feat {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  animation: fp-step 1.1s 0.7s both;
+}
+
+.forgot .feat-s {
+  opacity: 0.9;
+}
+
+/* Light halos breathing round the three feature icons. */
+.lg-halo {
+  position: absolute;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(160, 255, 240, 0.55) 0%, rgba(160, 255, 240, 0) 68%);
+  animation: lg-halo 5s ease-in-out infinite;
+}
+
+.lg-halo::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(190, 255, 245, 0.8);
+  animation: lg-ring 5s ease-out infinite;
+}
+
+@keyframes lg-halo {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.9;
+  }
+}
+
+@keyframes lg-ring {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes lg-up {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fp-step {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Theme and language, top right. On the sign-in page the language pill is part of the picture. */
+.theme-btn,
+.lang-btn {
+  position: absolute;
+  top: 28px;
+  height: 45px;
+  border: none;
+  border-radius: 10px;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  color: #1a3458;
+}
+
+.theme-btn {
+  left: 1434px;
+  width: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.lang-btn {
+  left: 1492px;
+  width: 142px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.dark .theme-btn {
+  background: rgba(10, 24, 34, 0.75);
+  color: #e7ecf8;
+}
+
+.dark .lang-btn {
+  background: rgba(10, 24, 34, 0.75);
+  color: #e7ecf8;
+}
+
+.globe {
+  position: absolute;
+  left: 13px;
+  top: 11.5px;
+}
+
+.lang-name {
+  position: absolute;
+  left: 46px;
+  top: 12.8px;
+  font-size: 17px;
+  line-height: 17px;
+  font-weight: 500;
+  font-stretch: 84%;
+  white-space: nowrap;
+}
+
+.chev {
+  position: absolute;
+  left: 114px;
+  top: 16px;
+}
+
+.forgot .theme-btn,
+.forgot .lang-btn {
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: none;
+}
+
+.forgot.dark .theme-btn,
+.forgot.dark .lang-btn {
+  background: rgba(10, 24, 34, 0.78);
+}
+
+.forgot .lang-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.forgot .globe,
+.forgot .lang-name {
+  position: static;
+}
+
+.forgot .globe {
+  width: 20px;
+  height: 20px;
+}
+
+.forgot .lang-name {
+  font-size: 16px;
+  font-stretch: 100%;
+}
+
+.forgot .chev {
+  display: none;
+}
+
+.theme-btn:focus-visible,
+.lang-btn:focus-visible {
+  outline: 3px solid #6fd6cf;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-f,
+  .gs-ping i,
+  .gs-ping b,
+  .lg-orb,
+  .lg-halo,
+  .lg-halo::after,
+  .rv-mini-rip,
+  .rv-mini-sp,
+  .rv-mini-sp2,
+  .brand,
+  .hero,
+  .sub,
+  .feat {
+    animation: none !important;
+  }
+}

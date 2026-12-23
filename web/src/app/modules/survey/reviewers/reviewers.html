@@ -1,0 +1,528 @@
+<div class="flex flex-col gap-4">
+  <p class="text-[0.8125rem] text-muted">
+    {{
+      t(
+        'Only the reviewers listed for a scheme can approve, return or reject its surveys. Reviewer mode cannot be turned on for a scheme until it has a reviewer.'
+      )
+    }}
+  </p>
+
+  @if (done()) {
+    <p class="text-[0.8125rem] font-medium text-good" role="status">{{ done() }}</p>
+  }
+
+  <section class="panel !p-0" [attr.aria-label]="t('Reviewers')">
+    <div class="flex min-w-0 flex-wrap items-end gap-3 p-4">
+      <div class="flex min-w-56 flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="rv-q">{{
+          t('Search scheme')
+        }}</label>
+        <input
+          id="rv-q"
+          class="text-input"
+          type="search"
+          maxlength="60"
+          [placeholder]="t('Scheme name or code')"
+          [value]="filters().q ?? ''"
+          (input)="search($any($event.target).value)"
+        />
+      </div>
+      <div class="flex min-w-48 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="rv-zone">{{ t('Zone') }}</label>
+        <select id="rv-zone" #zn (change)="chooseZone(zn.value)">
+          <option value="" [selected]="filters().zoneCd === undefined && !filters().kind">
+            {{ t('All zones') }}
+          </option>
+          @for (zone of zones(); track zone.zoneCd) {
+            <option [value]="zone.zoneCd" [selected]="zone.zoneCd === filters().zoneCd">
+              {{ zone.name }}
+            </option>
+          }
+          <option value="village" [selected]="filters().kind === 'village'">
+            {{ t('Villages') }}
+          </option>
+        </select>
+      </div>
+      <div class="flex min-w-40 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="rv-mode">{{
+          t('Reviewer mode')
+        }}</label>
+        <select id="rv-mode" #md (change)="filter({ mode: $any(md.value) || undefined })">
+          <option value="" [selected]="!filters().mode">{{ t('All') }}</option>
+          <option value="on" [selected]="filters().mode === 'on'">{{ t('On') }}</option>
+          <option value="off" [selected]="filters().mode === 'off'">{{ t('Off') }}</option>
+        </select>
+      </div>
+      <div class="flex min-w-40 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="rv-has">{{
+          t('Reviewers')
+        }}</label>
+        <select id="rv-has" #hs (change)="filter({ reviewers: $any(hs.value) || undefined })">
+          <option value="" [selected]="!filters().reviewers">{{ t('All') }}</option>
+          <option value="none" [selected]="filters().reviewers === 'none'">
+            {{ t('None listed') }}
+          </option>
+          <option value="some" [selected]="filters().reviewers === 'some'">
+            {{ t('Has reviewers') }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <div
+      class="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5 text-[0.8125rem]"
+    >
+      <span class="text-muted">{{ t('Needs attention') }}:</span>
+      @for (kind of ['modeOnNoReviewer', 'waitingNoReviewer']; track kind) {
+        <button
+          type="button"
+          class="min-h-8 cursor-pointer rounded-full border px-3 text-xs font-semibold"
+          [class]="
+            filters().attention === kind
+              ? 'border-accent bg-accent text-white'
+              : 'border-danger text-danger hover:bg-hover'
+          "
+          [attr.aria-pressed]="filters().attention === kind"
+          (click)="attention($any(kind))"
+        >
+          {{ kind === 'modeOnNoReviewer' ? t('Mode on, no reviewer') : t('Waiting, no reviewer') }}
+          ({{
+            (kind === 'modeOnNoReviewer'
+              ? page()?.counts?.modeOnNoReviewer
+              : page()?.counts?.waitingNoReviewer) ?? 0 | number
+          }})
+        </button>
+      }
+      @if (filtered) {
+        <button type="button" class="btn-sm" (click)="clearFilters()">
+          {{ t('Clear filters') }}
+        </button>
+      }
+    </div>
+
+    @if (selectedCount() > 0) {
+      <div
+        class="flex flex-wrap items-center gap-3 border-t border-line bg-tint px-4 py-2.5 text-[0.8125rem] font-medium"
+        role="status"
+      >
+        <span>
+          {{
+            allMatching()
+              ? t('All {0} schemes matching the filters are selected.', selectedCount())
+              : t('{0} selected.', selectedCount())
+          }}
+        </span>
+        @if (!allMatching() && (page()?.total ?? 0) > ticked().size) {
+          <button type="button" class="btn-sm" (click)="allMatching.set(true)">
+            {{ t('Select all {0} matching the filters', page()?.total ?? 0) }}
+          </button>
+        }
+        <button type="button" class="btn-primary !min-h-8" (click)="openBulk()">
+          {{ t('Assign reviewer to these schemes') }}
+        </button>
+        <button type="button" class="btn-sm" (click)="clearTicks()">
+          {{ t('Clear selection') }}
+        </button>
+      </div>
+    }
+
+    @if (error()) {
+      <p class="notice notice-error mx-4 my-3" role="alert">{{ t.any(error()) }}</p>
+    }
+
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-250 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="w-10 px-4 py-2.5">
+              <input
+                type="checkbox"
+                [checked]="pageTicked()"
+                [disabled]="changeable().length === 0"
+                [attr.aria-label]="t('Select this page')"
+                (change)="tickPage($any($event.target).checked)"
+              />
+            </th>
+            <th class="px-4 py-2.5">{{ t('Scheme') }}</th>
+            <th class="px-4 py-2.5">{{ t('Zone') }}</th>
+            <th class="px-4 py-2.5">{{ t('Reviewer mode') }}</th>
+            <th class="px-4 py-2.5">{{ t('Reviewers') }}</th>
+            <th class="px-4 py-2.5">{{ t('Waiting for review') }}</th>
+            <th class="px-4 py-2.5">
+              <span class="sr-only">{{ t('Actions') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of page()?.rows ?? []; track row.schemeCd) {
+            <tr class="border-b border-line align-top">
+              <td class="px-4 py-2">
+                @if (row.canChange) {
+                  <input
+                    type="checkbox"
+                    [checked]="allMatching() || ticked().has(row.schemeCd)"
+                    [attr.aria-label]="t('Select {0}', row.schemeName)"
+                    (change)="tick(row, $any($event.target).checked)"
+                  />
+                }
+              </td>
+              <td class="px-4 py-2 font-medium">
+                {{ row.schemeName }}
+                <div class="text-xs font-normal text-muted tabular-nums">
+                  {{ row.village ? t('Village ID {0}', '#' + -row.schemeCd) : row.schemeCd }}
+                </div>
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem]">
+                {{ row.village ? t('Village') : row.zoneName }}
+              </td>
+              <td class="px-4 py-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="tag"
+                    [class]="row.on ? 'bg-good-soft text-good' : 'bg-danger-soft text-danger'"
+                    >{{ row.on ? t('On') : t('Off') }}</span
+                  >
+                  @if (row.canChange) {
+                    <button type="button" class="btn-sm whitespace-nowrap" (click)="ask(row)">
+                      {{ row.on ? t('Turn off') : t('Turn on') }}
+                    </button>
+                  }
+                </div>
+                @if (row.changedAt) {
+                  <div class="mt-1 text-xs text-muted">
+                    {{ row.changedAt | date: 'dd/MM/yyyy, HH:mm' }} · {{ row.changedBy ?? '' }}
+                    @if (row.changedReason) {
+                      <div>“{{ row.changedReason }}”</div>
+                    }
+                  </div>
+                } @else {
+                  <div class="mt-1 text-xs text-muted">
+                    {{ t('Never changed (on by default)') }}
+                  </div>
+                }
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem]">
+                @if (row.reviewers > 0) {
+                  <div class="flex flex-wrap items-center gap-1">
+                    @for (name of row.names; track name) {
+                      <span class="rounded-md bg-surface-2 px-2 py-0.5 text-xs">{{ name }}</span>
+                    }
+                    @if (row.reviewers > row.names.length) {
+                      <span class="text-xs text-muted"
+                        >+{{ row.reviewers - row.names.length }}</span
+                      >
+                    }
+                  </div>
+                } @else if (row.on) {
+                  <span class="tag bg-danger-soft text-danger">{{ t('No reviewer') }}</span>
+                } @else {
+                  <span class="text-muted">{{ t('None listed') }}</span>
+                }
+              </td>
+              <td class="px-4 py-2 tabular-nums">
+                @if (row.waiting > 0) {
+                  <span class="tag" [class]="row.reviewers === 0 ? 'bg-warn-soft text-warn' : ''">{{
+                    row.waiting
+                  }}</span>
+                } @else {
+                  –
+                }
+              </td>
+              <td class="px-4 py-2">
+                <span class="flex justify-end">
+                  <button type="button" class="btn-sm whitespace-nowrap" (click)="open(row)">
+                    {{ t('Reviewers') }}
+                  </button>
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7">
+                <app-list-state
+                  [loading]="loading() || !page()"
+                  [text]="t('No scheme matches these filters.')"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (page(); as p) {
+      @if (p.total === 0) {
+        <p class="border-t border-line px-4 py-3 text-[0.8125rem] text-muted">
+          {{ t('0 schemes') }}
+        </p>
+      }
+    }
+    <app-pager [paging]="paging" [busy]="loading()" />
+  </section>
+</div>
+
+<dialog
+  #modeDialog
+  class="m-auto w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="rv-mode-title"
+  (close)="switching.set(null)"
+>
+  <app-dialog-close />
+  @if (switching(); as row) {
+    <div class="flex flex-col gap-4">
+      <h2 id="rv-mode-title" class="font-display text-lg font-semibold">
+        {{
+          row.on
+            ? t('Turn reviewer mode off for {0}?', row.schemeName)
+            : t('Turn reviewer mode on for {0}?', row.schemeName)
+        }}
+      </h2>
+      <p class="text-sm">
+        {{
+          row.on
+            ? t('From then on, every new survey is approved the moment it arrives.')
+            : t('From then on, every new survey waits for one of the listed reviewers to decide.')
+        }}
+      </p>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="rv-mode-reason">{{
+          t('Reason (kept in the survey log)')
+        }}</label>
+        <textarea
+          id="rv-mode-reason"
+          class="text-input min-h-20"
+          maxlength="2000"
+          [value]="reason()"
+          (input)="reason.set($any($event.target).value); reasonError.set('')"
+        ></textarea>
+        @if (reasonError()) {
+          <p class="field-error" role="alert">{{ reasonError() }}</p>
+        }
+      </div>
+      @if (dialogError()) {
+        <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+      }
+      <div class="flex flex-wrap justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="modeDialog.close()">{{ t('Cancel') }}</button>
+        <button type="button" class="btn-primary" [disabled]="busy()" (click)="confirm()">
+          {{ row.on ? t('Turn off') : t('Turn on') }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>
+
+<dialog
+  #panelDialog
+  class="m-auto w-[min(560px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="rv-panel-title"
+  (close)="panel.set(null)"
+>
+  <app-dialog-close />
+  @if (panel(); as p) {
+    <div class="flex flex-col gap-4">
+      <div>
+        <h2 id="rv-panel-title" class="font-display text-lg font-semibold">{{ p.schemeName }}</h2>
+        <p class="text-[0.8125rem] text-muted">
+          {{ p.village ? t('Village') : p.zoneName }} · {{ t('Reviewer mode') }}
+          {{ p.on ? t('On') : t('Off') }} · {{ t('Waiting for review') }}: {{ p.waiting }}
+        </p>
+      </div>
+      @if (p.on && p.reviewers.length === 0) {
+        <p class="notice notice-error" role="alert">
+          {{ t('Reviewer mode is on but nobody is listed. Surveys wait and nobody can decide.') }}
+        </p>
+      }
+      <section class="flex flex-col gap-2" [attr.aria-label]="t('Reviewers of this scheme')">
+        <h3 class="text-sm font-semibold">{{ t('Reviewers of this scheme') }}</h3>
+        @if (p.reviewers.length) {
+          <ul class="flex flex-col rounded-[10px] border border-line">
+            @for (person of p.reviewers; track person.userId) {
+              <li
+                class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft px-3 py-2 text-[0.8125rem] last:border-b-0"
+              >
+                <span class="min-w-40 flex-1">
+                  <span class="block font-medium">{{ person.fullName }}</span>
+                  <span class="block text-xs text-muted"
+                    >{{ person.designation ?? '' }}{{ person.designation ? ' · ' : ''
+                    }}{{ t('added by {0}', person.addedBy ?? '') }}
+                    {{ person.addedAt | date: 'dd/MM/yyyy' }}</span
+                  >
+                </span>
+                <span
+                  class="tag"
+                  [class]="
+                    person.canReview ? 'bg-good-soft text-good' : 'bg-danger-soft text-danger'
+                  "
+                  >{{ person.canReview ? t('Can review') : t('Access removed') }}</span
+                >
+                @if (p.canChange) {
+                  <button
+                    type="button"
+                    class="btn-sm btn-sm-danger"
+                    [disabled]="busy()"
+                    [attr.aria-label]="t('Remove {0}', person.fullName)"
+                    (click)="remove(person)"
+                  >
+                    {{ t('Remove') }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="rounded-[10px] bg-surface-2 px-3 py-3 text-[0.8125rem] text-muted">
+            {{ t('Nobody is listed yet.') }}
+          </p>
+        }
+      </section>
+      @if (p.canChange) {
+        <div class="flex flex-col gap-3 border-t border-line pt-3">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[0.8125rem] font-medium text-label" for="rv-panel-reason">{{
+              t('Reason for this change (kept in the survey log)')
+            }}</label>
+            <input
+              id="rv-panel-reason"
+              class="text-input"
+              type="text"
+              maxlength="2000"
+              [value]="reason()"
+              (input)="reason.set($any($event.target).value); reasonError.set('')"
+            />
+            @if (reasonError()) {
+              <p class="field-error" role="alert">{{ reasonError() }}</p>
+            }
+          </div>
+          <app-person-picker
+            #schemePicker
+            [label]="t('Add a reviewer')"
+            [source]="searchCandidates"
+            (chosen)="newPerson.set($event)"
+          />
+          <p class="text-xs text-muted">
+            {{
+              t(
+                "Only people whose role has the review permission at this scheme's place are shown."
+              )
+            }}
+          </p>
+          <div class="flex justify-end">
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="busy() || !newPerson()"
+              (click)="add()"
+            >
+              {{ t('Add') }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+  @if (dialogError()) {
+    <p class="mt-3 text-[0.8125rem] font-medium text-danger" role="alert">
+      {{ t.any(dialogError()) }}
+    </p>
+  }
+</dialog>
+
+<dialog
+  #bulkDialog
+  class="m-auto w-[min(520px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="rv-bulk-title"
+>
+  <app-dialog-close />
+  <div class="flex flex-col gap-4">
+    <h2 id="rv-bulk-title" class="font-display text-lg font-semibold">
+      {{
+        selectedCount() === 1
+          ? t('Assign a reviewer to 1 scheme')
+          : t('Assign a reviewer to {0} schemes', selectedCount() | number)
+      }}
+    </h2>
+    <app-person-picker [label]="t('Reviewer')" [source]="searchPeople" (chosen)="choose($event)" />
+    @if (counts(); as c) {
+      <div class="rounded-[10px] bg-surface-2 px-3 py-2.5 text-[0.8125rem]" role="status">
+        <p>
+          {{
+            c.add === 1
+              ? t('1 scheme will get this reviewer.')
+              : t('{0} schemes will get this reviewer.', c.add | number)
+          }}
+          @if (c.already > 0) {
+            {{ t('{0} already have them.', c.already | number) }}
+          }
+          @if (c.noAccess > 0) {
+            {{ t('{0} are skipped: this person cannot review there.', c.noAccess | number) }}
+          }
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          {{ t('One log row is written for the whole change.') }}
+        </p>
+      </div>
+    }
+    <div class="flex flex-col gap-1.5">
+      <label class="text-[0.8125rem] font-medium text-label" for="rv-bulk-reason">{{
+        t('Reason (kept in the survey log)')
+      }}</label>
+      <textarea
+        id="rv-bulk-reason"
+        class="text-input min-h-20"
+        maxlength="2000"
+        [value]="reason()"
+        (input)="reason.set($any($event.target).value); reasonError.set('')"
+      ></textarea>
+      @if (reasonError()) {
+        <p class="field-error" role="alert">{{ reasonError() }}</p>
+      }
+    </div>
+    @if (dialogError()) {
+      <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+    }
+    <div class="flex flex-wrap justify-end gap-2.5">
+      <button type="button" class="btn-sm" (click)="bulkDialog.close()">{{ t('Cancel') }}</button>
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="busy() || !bulkPerson() || (counts()?.add ?? 0) === 0"
+        (click)="assign()"
+      >
+        {{ t('Assign') }}
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<dialog
+  #noticeDialog
+  class="m-auto w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="rv-notice-title"
+  (close)="notice.set(null)"
+>
+  <app-dialog-close />
+  @if (notice(); as n) {
+    <div class="flex flex-col gap-4">
+      <h2 id="rv-notice-title" class="font-display text-lg font-semibold">{{ n.title }}</h2>
+      <p class="notice notice-warn" role="alert">
+        {{ n.message }}
+      </p>
+      <div class="flex flex-wrap justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="noticeDialog.close()">
+          {{ t('Close') }}
+        </button>
+        @if (n.assign) {
+          <button type="button" class="btn-primary" (click)="assignFromNotice()">
+            {{ t('Assign reviewer') }}
+          </button>
+        }
+        @if (n.review) {
+          <a class="btn-primary" routerLink="/survey/submissions">{{ t('Open Data To review') }}</a>
+        }
+      </div>
+    </div>
+  }
+</dialog>

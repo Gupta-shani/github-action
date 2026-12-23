@@ -1,0 +1,162 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Plot changes')"
+    [sub]="
+      t('Every plot surveyors added, split or merged in your places: before, after, who and when.')
+    "
+  >
+    @if (canExport) {
+      <button type="button" class="btn-primary" [disabled]="downloading()" (click)="download()">
+        {{ t('Download CSV') }}
+      </button>
+    }
+  </app-page-head>
+
+  <section class="panel !p-0" [attr.aria-label]="t('Plot changes')">
+    <div class="flex min-w-0 flex-wrap items-end gap-3 p-4">
+      <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plot-changes-search">{{
+          t('Search')
+        }}</label>
+        <input
+          id="plot-changes-search"
+          class="text-input"
+          type="search"
+          maxlength="100"
+          [placeholder]="t('Plot, file, surveyor or survey number')"
+          #q
+          (input)="paging.search(q.value)"
+        />
+      </div>
+      <div class="flex min-w-56 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plot-change">{{
+          t('Change')
+        }}</label>
+        <select id="plot-change" #ch (change)="filter({ change: $any(ch.value) })">
+          <option value="">{{ t('Any change') }}</option>
+          @for (change of changes; track change) {
+            <option [value]="change">{{ t.any(changeLabel[change]) }}</option>
+          }
+        </select>
+      </div>
+      <div class="flex min-w-48 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plot-change-status">{{
+          t('Status')
+        }}</label>
+        <select id="plot-change-status" #st (change)="filter({ status: $any(st.value) })">
+          <option value="">{{ t('Any status') }}</option>
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ t.any(statusLabel[status]) }}</option>
+          }
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plot-change-from">{{
+          t('From')
+        }}</label>
+        <input
+          id="plot-change-from"
+          class="text-input"
+          type="date"
+          #from
+          (change)="filter({ from: day(from.value) })"
+        />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="plot-change-to">{{
+          t('To')
+        }}</label>
+        <input
+          id="plot-change-to"
+          class="text-input"
+          type="date"
+          #to
+          (change)="filter({ to: day(to.value, true) })"
+        />
+      </div>
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">{{ t.any(error()) }}</p>
+    }
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-250 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="px-4 py-2.5">{{ t('Change') }}</th>
+            <th class="px-4 py-2.5">{{ t('Plots') }}</th>
+            <th class="px-4 py-2.5">{{ t('Area (m²)') }}</th>
+            <th class="px-4 py-2.5">{{ t('Place') }}</th>
+            <th class="px-4 py-2.5">{{ t('Surveyor') }}</th>
+            <th class="px-4 py-2.5">{{ t('When (server)') }}</th>
+            <th class="px-4 py-2.5">{{ t('Status') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows() ?? []; track row.submissionId) {
+            <tr class="border-b border-line align-top">
+              <td class="px-4 py-2">
+                <a
+                  class="font-medium text-accent-ink hover:underline"
+                  [routerLink]="['/survey/submissions', row.submissionId]"
+                  >{{ t.any(changeLabel[row.change]) }}</a
+                >
+                <div class="text-xs text-muted">
+                  {{ t('Survey #{0}', row.submissionId) }} · {{ row.fileName }}
+                </div>
+              </td>
+              <td class="px-4 py-2 tabular-nums">
+                <!-- A plot number never breaks across lines (47-49 stays whole). -->
+                @if (row.before.length) {
+                  <span class="text-danger line-through">
+                    @for (no of row.before; track $index) {
+                      <span class="whitespace-nowrap">{{ no }}</span
+                      >{{ $last ? '' : ', ' }}
+                    }
+                  </span>
+                  →
+                }
+                <span class="font-semibold text-good">
+                  @for (no of row.after; track $index) {
+                    <span class="whitespace-nowrap">{{ no }}</span
+                    >{{ $last ? '' : ', ' }}
+                  }
+                </span>
+              </td>
+              <td class="px-4 py-2 tabular-nums">
+                @if (row.areaBefore !== null) {
+                  <span class="text-danger line-through">{{
+                    row.areaBefore | number: '1.0-1'
+                  }}</span>
+                  →
+                }
+                @for (area of row.areasAfter; track $index) {
+                  <span class="font-semibold text-good">{{ area | number: '1.0-1' }}</span
+                  >{{ $last ? '' : ' + ' }}
+                }
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem]"><app-survey-place [place]="row" /></td>
+              <td class="px-4 py-2 text-[0.8125rem]">{{ row.surveyor }}</td>
+              <td class="px-4 py-2 text-[0.8125rem] tabular-nums">
+                {{ row.receivedAt | date: 'dd/MM/yyyy, HH:mm' }}
+              </td>
+              <td class="px-4 py-2">
+                <span class="tag" [class]="statusPill[row.status]">{{
+                  t.any(statusLabel[row.status])
+                }}</span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7">
+                <app-list-state [loading]="rows() === null" [text]="t('No plot change matches.')" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+  </section>
+</div>

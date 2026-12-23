@@ -1,0 +1,104 @@
+name: gis-portal
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: ${DB_OWNER_USER}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "127.0.0.1:${DB_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Rate-limit counters and idle-timeout throttles only: they are disposable, so nothing is written to disk.
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Vector tiles from PostGIS (gis.layer_mvt). Host network: PostgreSQL listens on 127.0.0.1 of the host only.
+  martin:
+    image: ghcr.io/maplibre/martin:1.16.0
+    network_mode: host
+    command: ["--config", "/config/martin.yaml"]
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_TILES_PASSWORD: ${DB_TILES_PASSWORD}
+    volumes:
+      - ./martin.yaml:/config/martin.yaml:ro
+      - ./fonts:/fonts:ro
+    # The image's own check asks port 3000 (Martin's default); here Martin listens on 3010 (martin.yaml).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3010/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  # The GDAL tools (reading uploads, writing exports). The API runs them with `docker exec` in this standing container:
+  # no network, read-only root, no capabilities, and only the upload work directory to look at.
+  gdal:
+    # Pinned to the image the portal was tested with (GDAL 3.14); GDAL_IMAGE in .env may name another to try.
+    image: ${GDAL_IMAGE:-ghcr.io/osgeo/gdal:ubuntu-full-latest@sha256:b3c956c3b4139a369b20cd25d05eb9a2fd6c7622dc86cde958c9352bdba6a463}
+    command: ["sleep", "infinity"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "${HOST_UID}:${HOST_GID}"
+    environment:
+      HOME: /tmp
+    tmpfs:
+      - /tmp:size=512m
+    volumes:
+      - ${UPLOAD_TMP_DIR}:/work
+    mem_limit: 4g
+    pids_limit: 512
+    init: true
+    restart: unless-stopped
+
+  # Front proxy: TLS + HTTP/2, serves the built web app and passes /api to the API (see deploy/nginx.conf.template).
+  # For development on this machine, with the API started by hand. Production: deploy/docker-compose.prod.yml.
+  # Build the web app first (cd web && npx ng build); start with:  docker compose --profile front up -d front
+  front:
+    image: nginx:alpine
+    profiles: ["front"]
+    network_mode: host
+    environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+      API_UPSTREAM: 127.0.0.1:${PORT}
+      PUBLIC_HTTPS_PORT: "8443"
+    volumes:
+      - ../deploy/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+      - ../deploy/certs:/etc/nginx/certs:ro
+      - ../web/dist/gis/browser:/usr/share/nginx/html:ro
+    restart: unless-stopped
+
+  # Object store for the original uploaded files (SeaweedFS master + volume + filer in one process).
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.53
+    command: ["server", "-dir=/data", "-filer", "-volume.max=20", "-master.volumeSizeLimitMB=1024"]
+    ports:
+      - "127.0.0.1:${SEAWEEDFS_PORT}:8888"
+    volumes:
+      - seaweed:/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  seaweed:

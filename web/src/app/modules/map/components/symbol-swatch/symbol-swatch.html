@@ -1,0 +1,55 @@
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="block flex-none">
+  @switch (geometry()) {
+    @case ('POLYGON') {
+      <rect
+        x="3"
+        y="5"
+        width="18"
+        height="14"
+        rx="2"
+        [attr.fill]="symbol().fillColor"
+        [attr.fill-opacity]="symbol().fillOpacity"
+        [attr.stroke]="symbol().strokeColor"
+        [attr.stroke-opacity]="symbol().strokeOpacity"
+        [attr.stroke-width]="stroke()"
+        [attr.stroke-dasharray]="dash()"
+      />
+    }
+    @case ('LINE') {
+      <path
+        d="M2 17 9 8l6 7 7-9"
+        fill="none"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        [attr.stroke]="symbol().strokeColor"
+        [attr.stroke-opacity]="symbol().strokeOpacity"
+        [attr.stroke-width]="stroke()"
+        [attr.stroke-dasharray]="dash()"
+      />
+    }
+    @default {
+      @if (shape(); as path) {
+        <path
+          [attr.d]="path"
+          [attr.fill]="symbol().fillColor"
+          [attr.fill-opacity]="symbol().fillOpacity"
+          [attr.stroke]="symbol().strokeColor"
+          [attr.stroke-opacity]="symbol().strokeOpacity"
+          [attr.stroke-width]="stroke()"
+          stroke-linejoin="round"
+        />
+      } @else {
+        <circle
+          cx="12"
+          cy="12"
+          r="7.5"
+          [attr.fill]="symbol().fillColor"
+          [attr.fill-opacity]="symbol().fillOpacity"
+          [attr.stroke]="symbol().strokeColor"
+          [attr.stroke-opacity]="symbol().strokeOpacity"
+          [attr.stroke-width]="stroke()"
+        />
+      }
+    }
+  }
+</svg>

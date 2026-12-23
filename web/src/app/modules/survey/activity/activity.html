@@ -1,0 +1,106 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Surveyor activity')"
+    [sub]="
+      t(
+        'Per surveyor and day, in your places. Sign-ins come from the survey log, which is kept for ever.'
+      )
+    "
+  />
+
+  <section class="panel !p-0" [attr.aria-label]="t('Surveyor activity')">
+    <div class="flex min-w-0 flex-wrap items-end gap-3 p-4">
+      <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="activity-search">{{
+          t('Search')
+        }}</label>
+        <input
+          id="activity-search"
+          class="text-input"
+          type="search"
+          maxlength="100"
+          [placeholder]="t('Surveyor name')"
+          #q
+          (input)="paging.search(q.value)"
+        />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="activity-from">{{
+          t('From')
+        }}</label>
+        <input
+          id="activity-from"
+          class="text-input"
+          type="date"
+          #fromBox
+          [value]="from()"
+          (change)="period(fromBox.value, toBox.value)"
+        />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="activity-to">{{
+          t('To')
+        }}</label>
+        <input
+          id="activity-to"
+          class="text-input"
+          type="date"
+          #toBox
+          [value]="to()"
+          (change)="period(fromBox.value, toBox.value)"
+        />
+      </div>
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">{{ t.any(error()) }}</p>
+    }
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-200 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="px-4 py-2.5">{{ t('Surveyor') }}</th>
+            <th class="px-4 py-2.5">{{ t('Day') }}</th>
+            <th class="px-4 py-2.5">{{ t('First sign-in') }}</th>
+            <th class="px-4 py-2.5">{{ t('Sign-ins') }}</th>
+            <th class="px-4 py-2.5">{{ t('Last seen') }}</th>
+            <th class="px-4 py-2.5">{{ t('Sent') }}</th>
+            <th class="px-4 py-2.5">{{ t('With warnings') }}</th>
+            <th class="px-4 py-2.5">{{ t('Approved') }}</th>
+            <th class="px-4 py-2.5">{{ t('Returned or rejected') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows() ?? []; track row.userId + row.day) {
+            <tr class="border-b border-line">
+              <td class="px-4 py-2 font-medium">{{ row.surveyor }}</td>
+              <td class="px-4 py-2 tabular-nums">{{ row.day | date: 'dd/MM/yyyy' }}</td>
+              <td class="px-4 py-2 tabular-nums">{{ (row.firstSignIn | date: 'HH:mm') ?? '–' }}</td>
+              <td class="px-4 py-2 tabular-nums">{{ row.signIns }}</td>
+              <td class="px-4 py-2 tabular-nums">{{ (row.lastSeen | date: 'HH:mm') ?? '–' }}</td>
+              <td class="px-4 py-2 tabular-nums">{{ row.sent }}</td>
+              <td class="px-4 py-2 tabular-nums" [class.text-warn]="row.flagged > 0">
+                {{ row.flagged }}
+              </td>
+              <td class="px-4 py-2 tabular-nums">{{ row.approved }}</td>
+              <td class="px-4 py-2 tabular-nums" [class.text-danger]="row.refused > 0">
+                {{ row.refused }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9">
+                <app-list-state
+                  [loading]="rows() === null"
+                  [text]="t('No survey was sent in this period.')"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+  </section>
+</div>

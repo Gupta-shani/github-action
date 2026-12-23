@@ -1,0 +1,408 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Basemaps')"
+    [sub]="
+      t(
+        'The background maps people can choose on the map, and the elevation service of the 3D view. Any map tile service (XYZ, WMTS) with an https address can be added.'
+      )
+    "
+  />
+
+  @if (notice()) {
+    <p class="notice notice-ok" role="status">
+      {{ t.any(notice()) }}
+    </p>
+  }
+  @if (error()) {
+    <p class="notice notice-error" role="alert">
+      {{ t.any(error()) }}
+    </p>
+  }
+
+  <section class="panel !p-0" [attr.aria-label]="t('Basemaps')">
+    <div class="flex flex-wrap items-end justify-between gap-3 p-4">
+      <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="basemap-search">{{
+          t('Search basemaps')
+        }}</label>
+        <input
+          id="basemap-search"
+          class="text-input"
+          type="search"
+          maxlength="100"
+          [placeholder]="t('Name, code or address')"
+          #q
+          (input)="paging.search(q.value)"
+        />
+        <span class="text-[0.8125rem] text-muted">{{
+          t('Highest order first. The map lists them from the lowest order.')
+        }}</span>
+      </div>
+      <button type="button" class="btn-primary" (click)="open('new')">
+        {{ t('Add a basemap') }}
+      </button>
+    </div>
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-230 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="px-4 py-2.5">{{ t('Order') }}</th>
+            <th class="px-4 py-2.5">{{ t('Name') }}</th>
+            <th class="px-4 py-2.5">{{ t('Kind') }}</th>
+            <th class="px-4 py-2.5">{{ t('Address') }}</th>
+            <th class="px-4 py-2.5">{{ t('Status') }}</th>
+            <th class="px-4 py-2.5">
+              <span class="sr-only">{{ t('Actions') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows() ?? []; track row.id) {
+            <tr class="border-b border-line align-top">
+              <td class="px-4 py-2.5 tabular-nums">{{ row.sortOrder }}</td>
+              <td class="px-4 py-2.5">
+                <span class="font-semibold">{{ row.name }}</span>
+                <span class="block text-xs text-muted"
+                  >{{ row.code }} · {{ t.any(categoryLabel(row.category)) }}</span
+                >
+              </td>
+              <td class="px-4 py-2.5">{{ t.any(kindLabel(row.kind)) }}</td>
+              <td class="max-w-90 px-4 py-2.5">
+                <span class="block truncate font-mono text-xs" [title]="row.url">{{
+                  row.url
+                }}</span>
+                @if (row.overlayUrl) {
+                  <span
+                    class="block truncate font-mono text-xs text-muted"
+                    [title]="row.overlayUrl"
+                    >{{ t('+ labels: {0}', row.overlayUrl) }}</span
+                  >
+                }
+                <span class="block truncate text-xs text-muted">{{ row.attribution }}</span>
+              </td>
+              <td class="px-4 py-2.5 whitespace-nowrap">
+                @if (row.isDefault) {
+                  <span class="tag bg-info-soft text-info">{{ t('Default') }}</span>
+                }
+                <span
+                  class="tag"
+                  [class]="row.isActive ? 'bg-good-soft text-good' : 'bg-hover text-label'"
+                  >{{ row.isActive ? t('On') : t('Off') }}</span
+                >
+              </td>
+              <td class="px-4 py-2.5">
+                <div class="flex items-center justify-end gap-1.5">
+                  <button type="button" class="btn-sm" [disabled]="busy()" (click)="open(row)">
+                    {{ t('Edit') }}
+                  </button>
+                  @if (!row.isDefault) {
+                    <button
+                      type="button"
+                      class="btn-sm"
+                      [class.btn-sm-good]="!row.isActive"
+                      [class.btn-sm-danger]="row.isActive"
+                      [disabled]="busy()"
+                      (click)="change(row, { isActive: !row.isActive })"
+                    >
+                      {{ row.isActive ? t('Switch off') : t('Switch on') }}
+                    </button>
+                    <app-row-menu [label]="t('More actions for {0}', row.name)">
+                      @if (row.kind !== 'TERRAIN' && row.isActive) {
+                        <button
+                          type="button"
+                          class="menu-item"
+                          role="menuitem"
+                          [disabled]="busy()"
+                          (click)="change(row, { isDefault: true })"
+                        >
+                          {{ t('Make default') }}
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="menu-item menu-item-danger"
+                        role="menuitem"
+                        [disabled]="busy()"
+                        (click)="openDelete(row)"
+                      >
+                        {{ t('Delete') }}
+                      </button>
+                    </app-row-menu>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                <app-list-state
+                  [loading]="rows() === null"
+                  [text]="
+                    paging.q()
+                      ? t('No basemap matches the search.')
+                      : t('No basemap has been added yet.')
+                  "
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+  </section>
+  <p class="text-[0.8125rem] text-muted">
+    {{
+      t(
+        'Check the terms of use of a service before adding it: public tile servers limit how much an organisation may use them.'
+      )
+    }}
+  </p>
+</div>
+
+<!-- Add / edit -->
+<dialog
+  #formDialog
+  class="m-auto w-[min(1040px,96vw)] rounded-[14px] p-0"
+  aria-labelledby="basemap-form-title"
+  (close)="editing.set(null)"
+>
+  <app-dialog-close />
+  @if (editing(); as current) {
+    <form class="flex flex-wrap gap-5 p-5" novalidate (submit)="$event.preventDefault(); save()">
+      <div class="flex min-w-[min(18rem,100%)] flex-[1_1_420px] flex-col gap-3.5">
+        <h2 id="basemap-form-title" class="font-display text-lg font-semibold">
+          {{ current === 'new' ? t('Add a basemap') : t('Edit {0}', current.name) }}
+        </h2>
+        <app-problem-list [problems]="problems.shown()" />
+
+        <div class="flex flex-col gap-1">
+          <label class="text-[0.8125rem] font-medium" for="bm-url">{{ t('Address') }}</label>
+          <textarea
+            id="bm-url"
+            class="text-input !h-20 py-2 font-mono text-xs"
+            maxlength="1000"
+            spellcheck="false"
+            aria-describedby="bm-url-hint bm-url-problem"
+            [class.is-invalid]="problems.at('bm-url')"
+            [attr.aria-invalid]="!!problems.at('bm-url')"
+            [value]="draft().url"
+            (input)="set({ url: $any($event.target).value })"
+          ></textarea>
+          @if (problems.at('bm-url'); as message) {
+            <span id="bm-url-problem" class="text-xs text-danger">{{ message }}</span>
+          }
+          <span id="bm-url-hint" class="text-xs text-muted">
+            {{ t.any(kind().hint) }}
+            <button
+              type="button"
+              class="font-semibold text-accent-ink underline"
+              (click)="useExample()"
+            >
+              {{ t('Fill in an example') }}
+            </button>
+          </span>
+        </div>
+
+        @if (draft().kind === 'XYZ') {
+          <div class="flex flex-col gap-1">
+            <label class="text-[0.8125rem] font-medium" for="bm-overlay">{{
+              t('Labels drawn over it (optional)')
+            }}</label>
+            <input
+              id="bm-overlay"
+              class="text-input font-mono text-xs"
+              maxlength="1000"
+              spellcheck="false"
+              [placeholder]="t('A second tile address, for place names over satellite imagery')"
+              aria-describedby="bm-overlay-problem"
+              [class.is-invalid]="problems.at('bm-overlay')"
+              [attr.aria-invalid]="!!problems.at('bm-overlay')"
+              [value]="draft().overlayUrl"
+              (input)="set({ overlayUrl: $any($event.target).value })"
+            />
+            @if (problems.at('bm-overlay'); as message) {
+              <span id="bm-overlay-problem" class="text-xs text-danger">{{ message }}</span>
+            }
+          </div>
+        }
+
+        <div class="flex flex-wrap gap-3">
+          <div class="flex min-w-[min(10rem,100%)] flex-[2_1_180px] flex-col gap-1">
+            <label class="text-[0.8125rem] font-medium" for="bm-name">{{
+              t('Name people see')
+            }}</label>
+            <input
+              id="bm-name"
+              class="text-input"
+              maxlength="80"
+              aria-describedby="bm-name-problem"
+              [class.is-invalid]="problems.at('bm-name')"
+              [attr.aria-invalid]="!!problems.at('bm-name')"
+              [value]="draft().name"
+              (input)="set({ name: $any($event.target).value })"
+            />
+            @if (problems.at('bm-name'); as message) {
+              <span id="bm-name-problem" class="text-xs text-danger">{{ t.any(message) }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-[0.8125rem] font-medium" for="bm-attribution">{{
+            t('Credit line shown on the map')
+          }}</label>
+          <input
+            id="bm-attribution"
+            class="text-input"
+            maxlength="300"
+            [placeholder]="t('for example © OpenStreetMap contributors')"
+            aria-describedby="bm-attribution-problem"
+            [class.is-invalid]="problems.at('bm-attribution')"
+            [attr.aria-invalid]="!!problems.at('bm-attribution')"
+            [value]="draft().attribution"
+            (input)="set({ attribution: $any($event.target).value })"
+          />
+          @if (problems.at('bm-attribution'); as message) {
+            <span id="bm-attribution-problem" class="text-xs text-danger">{{
+              t.any(message)
+            }}</span>
+          }
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          @if (draft().kind === 'TERRAIN') {
+            <div class="flex min-w-32 flex-1 flex-col gap-1">
+              <label class="text-[0.8125rem] font-medium" for="bm-encoding">{{
+                t('Elevation encoding')
+              }}</label>
+              <select id="bm-encoding" (change)="set({ encoding: $any($event.target).value })">
+                <option value="terrarium" [selected]="draft().encoding === 'terrarium'">
+                  {{ t('Terrarium') }}
+                </option>
+                <option value="mapbox" [selected]="draft().encoding === 'mapbox'">
+                  {{ t('Mapbox Terrain-RGB') }}
+                </option>
+              </select>
+            </div>
+          }
+          <div class="flex w-24 flex-col gap-1">
+            <label class="text-[0.8125rem] font-medium" for="bm-order">{{ t('Order') }}</label>
+            <input
+              id="bm-order"
+              type="number"
+              min="0"
+              max="100000"
+              class="text-input"
+              [value]="draft().sortOrder"
+              (input)="set({ sortOrder: +$any($event.target).value })"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <label class="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              class="size-[18px] accent-accent"
+              [checked]="draft().isActive"
+              [disabled]="current !== 'new' && current.isDefault"
+              (change)="set({ isActive: $any($event.target).checked })"
+            />
+            {{ t('Offered on the map') }}
+          </label>
+          @if (draft().kind !== 'TERRAIN') {
+            <label class="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="size-[18px] accent-accent"
+                [checked]="draft().isDefault"
+                [disabled]="!draft().isActive || (current !== 'new' && current.isDefault)"
+                (change)="set({ isDefault: $any($event.target).checked })"
+              />
+              {{ t('The map opens with it') }}
+            </label>
+          }
+        </div>
+
+        @if (formError()) {
+          <p class="field-error" role="alert">
+            {{ t.any(formError()) }}
+          </p>
+        }
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" class="btn-sm" (click)="formDialog.close()">
+            {{ t('Cancel') }}
+          </button>
+          @if (draft().kind !== 'TERRAIN') {
+            <button type="button" class="btn-sm" (click)="tryIt()">
+              {{ t('Try it on the map') }}
+            </button>
+          }
+          <button type="submit" class="btn-primary" [disabled]="busy()">
+            {{ checking() ? t('Checking the address…') : busy() ? t('Saving…') : t('Save') }}
+          </button>
+        </div>
+      </div>
+
+      <div
+        class="relative min-h-80 min-w-[min(18rem,100%)] flex-[1_1_380px] overflow-hidden rounded-[12px] border border-line"
+      >
+        <div class="absolute inset-0">
+          <div
+            #map
+            class="h-full w-full"
+            role="application"
+            [attr.aria-label]="t('The address tried on a map')"
+          ></div>
+        </div>
+        <span
+          class="pointer-events-none absolute top-3 left-3 max-w-[85%] rounded-lg bg-surface/95 px-2.5 py-1 text-xs font-semibold shadow-sm"
+        >
+          @if (draft().kind === 'TERRAIN') {
+            {{ t('Elevation tiles are not drawn here: they shape the ground of the 3D view.') }}
+          } @else if (tried()) {
+            {{ t('Trial: move and zoom the map to check the tiles load everywhere you need.') }}
+          } @else {
+            {{ t('Press "Try it on the map" to see the service here.') }}
+          }
+        </span>
+      </div>
+    </form>
+  }
+</dialog>
+
+<!-- Delete -->
+<dialog
+  #deleteDialog
+  class="m-auto w-[min(460px,92vw)] rounded-[14px] p-0"
+  aria-labelledby="basemap-delete-title"
+  (close)="deleting.set(null)"
+>
+  <app-dialog-close />
+  <div class="flex flex-col gap-4 p-5">
+    <h2 id="basemap-delete-title" class="font-display text-lg font-semibold">
+      {{ t('Remove {0}?', deleting()?.name) }}
+    </h2>
+    <p class="text-sm">
+      {{
+        t(
+          'It disappears from the map for everyone. People who had chosen it get the default basemap. To keep its settings for later, switch it off instead.'
+        )
+      }}
+    </p>
+    @if (formError()) {
+      <p class="field-error" role="alert">{{ t.any(formError()) }}</p>
+    }
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn-sm" (click)="deleteDialog.close()">
+        {{ t('Keep it') }}
+      </button>
+      <button type="button" class="btn-danger" [disabled]="busy()" (click)="confirmDelete()">
+        {{ busy() ? t('Removing…') : t('Remove') }}
+      </button>
+    </div>
+  </div>
+</dialog>

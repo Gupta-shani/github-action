@@ -1,0 +1,409 @@
+<div class="flex flex-col gap-5">
+  @let shown = item();
+  <app-page-head
+    [title]="shown ? t('Survey #{0}', shown.id) + ' · ' + title() : t('Survey')"
+    [detail]="true"
+  >
+    @if (shown) {
+      <div meta class="flex flex-col gap-2">
+        <p class="page-sub">
+          {{ shown.fileName }} · {{ placeLine(shown) }} ·
+          {{ t('Form version {0}', shown.formVersion) }}
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="tag" [class]="statusPill[shown.status]">{{
+            t.any(statusLabel[shown.status])
+          }}</span>
+          @for (flag of shown.flags; track flag) {
+            <span class="tag bg-warn-soft text-warn">{{ t.any(flagLabel[flag] ?? flag) }}</span>
+          }
+        </div>
+      </div>
+    }
+    <!-- The surveyed plot on the full map, opened there (a new plot not yet approved is not on the map). -->
+    @if (shown?.featureId; as feature) {
+      <a
+        class="btn-sm"
+        routerLink="/map"
+        [queryParams]="{ layer: shown!.layerId, feature: feature }"
+        >{{ t('Show on map') }}</a
+      >
+    }
+    <app-back-button />
+  </app-page-head>
+
+  @if (error()) {
+    <p class="field-error" role="alert">{{ t.any(error()) }}</p>
+  }
+
+  @if (item(); as s) {
+    @if (s.canReview) {
+      <section class="panel flex flex-col gap-3" [attr.aria-label]="t('Review')">
+        <h2 class="text-base font-semibold">{{ t('Review') }}</h2>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="review-note">{{
+            t('Reason (needed to return or reject)')
+          }}</label>
+          <textarea
+            id="review-note"
+            class="text-input min-h-20"
+            maxlength="2000"
+            [value]="note()"
+            (input)="note.set($any($event.target).value); reviewError.set('')"
+          ></textarea>
+        </div>
+        @if (reviewError()) {
+          <p class="field-error" role="alert">{{ t.any(reviewError()) }}</p>
+        }
+        <div class="flex flex-wrap justify-end gap-2.5">
+          <button
+            type="button"
+            class="btn-sm text-danger"
+            [disabled]="busy()"
+            (click)="decide('REJECT')"
+          >
+            {{ t('Reject') }}
+          </button>
+          <button type="button" class="btn-sm" [disabled]="busy()" (click)="decide('RETURN')">
+            {{ t('Return to surveyor') }}
+          </button>
+          <button type="button" class="btn-primary" [disabled]="busy()" (click)="decide('APPROVE')">
+            {{ t('Approve') }}
+          </button>
+        </div>
+      </section>
+    } @else if (s.status !== 'SUBMITTED') {
+      <section class="panel text-[0.8125rem]" [attr.aria-label]="t('Review')">
+        @if (s.reviewChannel === 'SYSTEM' && !s.location) {
+          {{
+            t(
+              'Changed on the web map on {0}: saved without review.',
+              (s.reviewedAt | date: 'dd/MM/yyyy, HH:mm') ?? ''
+            )
+          }}
+        } @else if (s.reviewChannel === 'SYSTEM') {
+          {{
+            t(
+              'Approved automatically on {0}: reviewer mode was off.',
+              (s.reviewedAt | date: 'dd/MM/yyyy, HH:mm') ?? ''
+            )
+          }}
+        } @else {
+          {{
+            t(
+              '{0} by {1} on {2} ({3}).',
+              t.any(statusLabel[s.status]),
+              s.reviewer ?? '',
+              (s.reviewedAt | date: 'dd/MM/yyyy, HH:mm') ?? '',
+              t.any(channelLabel[s.reviewChannel ?? 'WEB'])
+            )
+          }}
+        }
+        @if (s.reviewNote) {
+          <p class="mt-1">“{{ s.reviewNote }}”</p>
+        }
+        @if (s.resubmittedAs) {
+          <p class="mt-1">
+            <a
+              class="font-medium text-accent-ink hover:underline"
+              [routerLink]="['/survey/submissions', s.resubmittedAs]"
+              >{{ t('Sent again as survey #{0}', s.resubmittedAs) }}</a
+            >
+          </p>
+        }
+      </section>
+    }
+    @if (s.status === 'SUBMITTED' && !s.canReview) {
+      <p class="rounded-[10px] bg-surface-2 px-3.5 py-2.5 text-[0.8125rem]" role="note">
+        @if (s.reviewers.length) {
+          {{
+            t(
+              'Only the reviewers listed for this scheme can decide this survey: {0}.',
+              s.reviewers.join(', ')
+            )
+          }}
+        } @else {
+          {{ t('No reviewer is listed for this scheme yet, so nobody can decide this survey.') }}
+        }
+      </p>
+    }
+
+    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div class="flex min-w-0 flex-col gap-5">
+        <section class="panel !p-0" [attr.aria-label]="t('What changed')">
+          <h2 class="px-4 pt-4 pb-2 text-base font-semibold">
+            {{ t('What changed') }}
+            <span class="text-[0.8125rem] font-normal text-muted"
+              >· {{ changedCount() === 1 ? t('1 field') : t('{0} fields', changedCount()) }}</span
+            >
+          </h2>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-120 border-collapse text-sm">
+              <thead>
+                <tr
+                  class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+                >
+                  <th class="px-4 py-2.5">{{ t('Field') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Before') }}</th>
+                  <th class="px-4 py-2.5">{{ t('After') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (change of changes(); track change.key) {
+                  <tr class="border-b border-line align-top">
+                    <td class="px-4 py-2">
+                      {{ fieldLabels().get(change.key) ?? t.any(change.label) }}
+                      @if (change.source === 'NEW') {
+                        <span class="ml-1 rounded bg-warn-soft px-1.5 text-[0.6875rem] text-warn">{{
+                          t('new')
+                        }}</span>
+                      }
+                    </td>
+                    <td
+                      class="px-4 py-2"
+                      [class]="change.changed ? 'text-danger line-through' : 'text-muted'"
+                    >
+                      {{ answer(change.key, change.old) }}
+                    </td>
+                    <td
+                      class="px-4 py-2"
+                      [class]="change.changed ? 'font-semibold text-good' : 'text-muted'"
+                    >
+                      {{ answer(change.key, change.new) }}
+                    </td>
+                  </tr>
+                }
+                @if (s.kind === 'SPLIT') {
+                  <tr class="border-b border-line align-top">
+                    <td class="px-4 py-2">{{ t('Split') }}</td>
+                    <td class="px-4 py-2 text-danger line-through">
+                      {{ dividedNo() }} · {{ s.oldAreaSqM | number: '1.0-1' }} m²
+                    </td>
+                    <td class="px-4 py-2 font-semibold text-good">
+                      <ul>
+                        <li>
+                          {{ s.plotNo ?? s.featureId }} · {{ s.newAreaSqM | number: '1.0-1' }} m²
+                        </li>
+                        @for (part of s.parts ?? []; track $index) {
+                          <li>
+                            {{ part.no }} · {{ part.areaSqM | number: '1.0-1' }} m²
+                            @for (change of partChanges(part); track change.key) {
+                              <span class="block text-xs font-normal text-label">
+                                {{ fieldLabels().get(change.key) ?? t.any(change.label) }}:
+                                {{ answer(change.key, change.new) }}
+                              </span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </td>
+                  </tr>
+                } @else if (s.kind === 'MERGE') {
+                  <tr class="border-b border-line align-top">
+                    <td class="px-4 py-2">{{ t('Merged') }}</td>
+                    <td class="px-4 py-2 text-danger line-through">
+                      {{ joinedNumbers() }}
+                    </td>
+                    <td class="px-4 py-2 font-semibold text-good">
+                      {{ s.plotNo }} · {{ s.newAreaSqM | number: '1.0-1' }} m²
+                    </td>
+                  </tr>
+                } @else if (s.newGeometry) {
+                  <tr class="border-b border-line align-top">
+                    <td class="px-4 py-2">{{ t('Shape') }}</td>
+                    <td class="px-4 py-2 text-danger line-through">
+                      @if (s.kind === 'NEW_PLOT') {
+                        –
+                      } @else if (s.oldAreaSqM !== null) {
+                        {{ s.oldAreaSqM | number: '1.0-1' }} m²
+                      } @else {
+                        {{ t('Old shape') }}
+                      }
+                    </td>
+                    <td class="px-4 py-2 font-semibold text-good">
+                      @if (s.newAreaSqM !== null) {
+                        {{ s.newAreaSqM | number: '1.0-1' }} m²
+                      } @else {
+                        {{ s.kind === 'NEW_PLOT' ? t('Drawn') : t('Moved') }}
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-4 py-3 text-[0.8125rem]">
+            @if (s.location) {
+              <dt class="text-muted">{{ t('Visit no.') }}</dt>
+              <dd>{{ s.visitNo }}</dd>
+            }
+            @if (s.remarks) {
+              <dt class="text-muted">{{ t('Remarks') }}</dt>
+              <dd>{{ s.remarks }}</dd>
+            }
+            <dt class="text-muted">{{ t('Survey type') }}</dt>
+            <dd>{{ s.surveyType === 'VILLAGE' ? t('Village') : t('Scheme') }}</dd>
+          </dl>
+        </section>
+
+        <section class="panel flex flex-col gap-3" [attr.aria-label]="t('Photos')">
+          <h2 class="text-base font-semibold">
+            {{ t('Photos') }}
+            <span class="text-[0.8125rem] font-normal text-muted">· {{ s.photos.length }}</span>
+          </h2>
+          @if (s.photos.length === 0) {
+            <p class="text-[0.8125rem] text-muted">{{ t('No photos.') }}</p>
+          }
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            @for (photo of s.photos; track photo.id) {
+              <figure class="flex flex-col gap-1">
+                @if (photoUrls()[photo.id]; as url) {
+                  <a [href]="url" target="_blank" rel="noopener">
+                    <img
+                      [src]="url"
+                      [alt]="t('Photo: {0}', fieldLabels().get(photo.fieldKey) ?? photo.fieldKey)"
+                      class="aspect-square w-full rounded-lg border border-line object-cover"
+                    />
+                  </a>
+                } @else {
+                  <div class="aspect-square w-full animate-pulse rounded-lg bg-surface-2"></div>
+                }
+                <figcaption class="text-xs text-muted">
+                  {{ fieldLabels().get(photo.fieldKey) ?? photo.fieldKey }}
+                  @if (photo.takenAt) {
+                    · {{ photo.takenAt | date: 'dd/MM/yyyy, HH:mm' }}
+                  }
+                  @if (photo.bearing !== null) {
+                    · {{ t('facing {0}', bearing(photo.bearing)) }}
+                  }
+                </figcaption>
+              </figure>
+            }
+          </div>
+        </section>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-5">
+        <section class="panel flex flex-col gap-3" [attr.aria-label]="t('Where and who')">
+          <h2 class="text-base font-semibold">{{ t('Where and who') }}</h2>
+          <app-plot-sketch
+            [shape]="s.newGeometry ?? s.plotGeometry"
+            [shapeNo]="s.kind === 'SPLIT' ? (s.plotNo ?? null) : null"
+            [parts]="sketchParts()"
+            [oldShape]="s.oldGeometry"
+            [mapPoint]="s.mapLocation"
+            [phone]="s.location"
+          />
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[0.8125rem]">
+            <dt class="text-muted">{{ t('Surveyor') }}</dt>
+            <dd>{{ s.surveyor }} · {{ s.roleName ?? '' }}</dd>
+            @if (s.location) {
+              <dt class="text-muted">{{ t('Phone time') }}</dt>
+              <dd class="tabular-nums">{{ s.deviceTime | date: 'dd/MM/yyyy, HH:mm:ss' }}</dd>
+            }
+            <dt class="text-muted">{{ t('Server time') }}</dt>
+            <dd class="tabular-nums">
+              {{ s.receivedAt | date: 'dd/MM/yyyy, HH:mm:ss' }} ({{ s.clockSkewS >= 0 ? '+' : ''
+              }}{{ s.clockSkewS }} s)
+            </dd>
+            <dt class="text-muted">{{ t('Map point') }}</dt>
+            <dd class="tabular-nums">
+              {{ s.mapLocation.lat | number: '1.6-6' }}, {{ s.mapLocation.lon | number: '1.6-6' }}
+            </dd>
+            @if (s.location; as phone) {
+              <dt class="text-muted">{{ t('Phone position') }}</dt>
+              <dd class="tabular-nums">
+                {{ phone.lat | number: '1.6-6' }}, {{ phone.lon | number: '1.6-6' }}
+                @if (s.accuracyM !== null) {
+                  ± {{ s.accuracyM | number: '1.0-0' }} m
+                }
+                @if (s.mock) {
+                  <span class="font-semibold text-danger">· {{ t('Fake GPS') }}</span>
+                }
+              </dd>
+              <dt class="text-muted">{{ t('Distance') }}</dt>
+              <dd>
+                @if (s.distanceM !== null) {
+                  {{
+                    s.inside
+                      ? t('Inside the plot')
+                      : t(
+                          '{0} m from the plot (limit {1} m)',
+                          (s.distanceM | number: '1.0-0') ?? '',
+                          s.maxDistanceM
+                        )
+                  }}
+                } @else {
+                  –
+                }
+              </dd>
+            }
+            <dt class="text-muted">{{ t('Sent from') }}</dt>
+            <dd>
+              {{ t.any(channelLabel[s.channel]) }}{{ s.appVersion ? ' ' + s.appVersion : ''
+              }}{{ network(s.networkType) ? ' · ' + t.any(network(s.networkType)) : '' }}
+              @if (s.sentOffline) {
+                · {{ t('filled offline') }}
+              }
+              @if (!s.location) {
+                · {{ t('changed on the map, no GPS') }}
+              }
+            </dd>
+            <dt class="text-muted">{{ t('Signed in') }}</dt>
+            <dd class="tabular-nums">
+              {{ (s.signedInAt | date: 'dd/MM/yyyy, HH:mm') ?? '–' }}{{ s.ip ? ' · ' + s.ip : '' }}
+            </dd>
+            @if (s.resubmitsId) {
+              <dt class="text-muted">{{ t('Fixes') }}</dt>
+              <dd>
+                <a
+                  class="text-accent-ink hover:underline"
+                  [routerLink]="['/survey/submissions', s.resubmitsId]"
+                  >{{ t('Survey #{0} (returned)', s.resubmitsId) }}</a
+                >
+              </dd>
+            }
+          </dl>
+        </section>
+
+        <section class="panel flex flex-col gap-3" [attr.aria-label]="t('Plot history')">
+          <h2 class="text-base font-semibold">{{ t('Plot history') }}</h2>
+          <ol class="flex flex-col gap-3 border-l-2 border-line pl-4">
+            @for (entry of s.history; track entry.id) {
+              <li class="text-[0.8125rem]">
+                <span class="tabular-nums text-xs text-muted">{{
+                  entry.at | date: 'dd/MM/yyyy, HH:mm'
+                }}</span>
+                <div>
+                  <span class="font-medium">{{
+                    t.any(eventLabel[entry.event] ?? entry.event)
+                  }}</span>
+                  @if (entry.submissionId) {
+                    ·
+                    @if (entry.submissionId === s.id) {
+                      #{{ entry.submissionId }}
+                    } @else {
+                      <a
+                        class="text-accent-ink hover:underline"
+                        [routerLink]="['/survey/submissions', entry.submissionId]"
+                        >#{{ entry.submissionId }}</a
+                      >
+                    }
+                  }
+                  · {{ entry.channel === 'SYSTEM' ? t('System') : (entry.who ?? '') }}
+                </div>
+                @if (entry.reason) {
+                  <div class="text-muted">“{{ entry.reason }}”</div>
+                }
+              </li>
+            } @empty {
+              <li class="text-[0.8125rem] text-muted">{{ t('No history yet.') }}</li>
+            }
+          </ol>
+        </section>
+      </div>
+    </div>
+  } @else if (!error()) {
+    <app-list-state [loading]="true" />
+  }
+</div>

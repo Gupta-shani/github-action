@@ -1,0 +1,775 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="view() === 'list' ? t('GIS files') : t('Upload GIS files')"
+    [sub]="
+      view() === 'list'
+        ? t(
+            'Every uploaded GIS file of your places: where it belongs, its villages and who uploaded it.'
+          )
+        : t('Add one or more files, then choose the zone and scheme of each before saving.')
+    "
+  >
+    @if (view() === 'upload') {
+      <button type="button" class="btn-sm" (click)="view.set('list')">
+        {{ t('Back to list') }}
+      </button>
+    } @else if (canCreate()) {
+      <button type="button" class="btn-primary" (click)="view.set('upload')">
+        {{ t('Upload GIS files') }}
+      </button>
+    }
+  </app-page-head>
+
+  <input
+    #picker
+    type="file"
+    multiple
+    class="sr-only"
+    tabindex="-1"
+    aria-hidden="true"
+    [accept]="accept"
+    (change)="onPicked(picker)"
+  />
+
+  @if (notice()) {
+    <p class="notice notice-ok" role="status">
+      {{ t.any(notice()) }}
+    </p>
+  }
+  @if (error()) {
+    <p class="notice notice-error" role="alert">
+      {{ t.any(error()) }}
+    </p>
+  }
+
+  <!-- Upload -->
+  @if (view() === 'upload') {
+    <section class="panel flex flex-col gap-4" aria-labelledby="upload-title">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 id="upload-title" class="font-display flex-1 text-lg font-semibold">
+          {{ t('Upload GIS files') }}
+        </h2>
+        @if (savable().length > 1) {
+          <button type="button" class="btn-primary" (click)="saveAll()">
+            {{ t('Save all {0} files', savable().length) }}
+          </button>
+        }
+      </div>
+
+      <!-- The preview map is there from the start, so a chosen file only has to be read and drawn. -->
+      @if (canCreate() || items().length > 0) {
+        <div class="flex flex-wrap items-stretch gap-4">
+          <div class="flex min-w-[min(18rem,100%)] flex-[1_1_380px] flex-col gap-3">
+            @if (canCreate()) {
+              <button
+                type="button"
+                class="flex min-h-28 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[14px] border-2 border-dashed px-4 py-5 text-center"
+                [class]="
+                  dragging()
+                    ? 'border-accent bg-tint'
+                    : 'border-control bg-surface-2 hover:bg-hover'
+                "
+                (click)="browse()"
+                (dragover)="$event.preventDefault(); dragging.set(true)"
+                (dragleave)="dragging.set(false)"
+                (drop)="onDrop($event)"
+              >
+                <svg
+                  width="30"
+                  height="30"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+                </svg>
+                <span class="text-sm font-semibold">{{
+                  t('Drop files here, or click to choose')
+                }}</span>
+                <span class="text-[0.8125rem] text-muted">
+                  {{
+                    t(
+                      'Zipped Shapefile (.zip), the files of a Shapefile (.shp, .shx, .dbf, .prj), KML, KMZ or GeoJSON. Several at once is fine.'
+                    )
+                  }}
+                </span>
+              </button>
+            }
+            <ul class="flex flex-col gap-3">
+              @for (item of items(); track item.key) {
+                <li
+                  class="flex flex-col gap-3 rounded-[12px] border p-3.5"
+                  [class]="
+                    item.key === activeKey()
+                      ? 'border-accent bg-surface-2'
+                      : 'border-line bg-surface'
+                  "
+                >
+                  <div class="flex items-start gap-2">
+                    <button
+                      type="button"
+                      class="min-w-0 flex-1 text-left"
+                      [attr.aria-pressed]="item.key === activeKey()"
+                      (click)="select(item)"
+                    >
+                      <span class="block truncate text-sm font-semibold">
+                        {{ item.group.title }}
+                      </span>
+                      <span class="block truncate text-xs text-muted">
+                        @for (file of item.group.files; track file.name) {
+                          {{ file.name }}{{ $last ? '' : ', ' }}
+                        }
+                        · {{ formatBytes(item.group.size) }}
+                      </span>
+                    </button>
+                    @if (item.state !== 'uploading') {
+                      <button
+                        type="button"
+                        class="btn-sm"
+                        [attr.aria-label]="t('Remove {0} from the list', item.group.title)"
+                        (click)="discard(item)"
+                      >
+                        {{ item.state === 'saved' ? t('Dismiss') : t('Remove') }}
+                      </button>
+                    }
+                  </div>
+
+                  @switch (item.state) {
+                    @case ('reading') {
+                      <p class="flex items-center gap-2 text-[0.8125rem] text-muted" role="status">
+                        <span
+                          class="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent"
+                          aria-hidden="true"
+                        ></span>
+                        {{ t('Reading the file to show it on the map…') }}
+                      </p>
+                    }
+                    @case ('problem') {
+                      <p class="field-error" role="alert">
+                        {{ t.any(item.message) }}
+                      </p>
+                    }
+                    @case ('uploading') {
+                      <div class="flex flex-col gap-1.5" role="status">
+                        <div class="h-2 overflow-hidden rounded-full bg-hover">
+                          <div
+                            class="h-full bg-accent transition-[width]"
+                            [style.width.%]="item.percent"
+                          ></div>
+                        </div>
+                        <span class="text-[0.8125rem] text-muted">{{
+                          item.percent < 100
+                            ? t('Uploading… {0}%', item.percent)
+                            : t('Uploaded. Processing the file…')
+                        }}</span>
+                      </div>
+                    }
+                    @case ('saved') {
+                      <p class="text-[0.8125rem] font-medium text-good" role="status">
+                        {{ t.any(item.message) }}
+                      </p>
+                    }
+                    @default {
+                      @if (item.preview; as preview) {
+                        <div class="flex flex-col gap-1 text-[0.8125rem]">
+                          <span>
+                            <strong>{{ preview.format }}</strong>
+                            {{ t('· {0} features', preview.total.toLocaleString('en-IN')) }}
+                            @if (preview.layers.length > 1) {
+                              {{
+                                preview.layers.length === 1
+                                  ? t('in 1 layer')
+                                  : t('in {0} layers', preview.layers.length)
+                              }}
+                            }
+                          </span>
+                          @for (layer of preview.layers; track layer.name) {
+                            <span class="text-muted">
+                              {{
+                                t(
+                                  '{0}: {1}, {2} attributes',
+                                  layer.name,
+                                  layer.geometry.join(', ') || t('no geometry'),
+                                  layer.attributes.length
+                                )
+                              }}
+                            </span>
+                          }
+                          @if (preview.sampled) {
+                            <span class="text-warn">{{
+                              t(
+                                'The map shows the first {0} features. All of them are saved.',
+                                preview.data.features.length.toLocaleString('en-IN')
+                              )
+                            }}</span>
+                          }
+                          @for (warning of preview.warnings; track warning) {
+                            <span class="text-warn">{{ t.any(warning) }}</span>
+                          }
+                        </div>
+                      }
+                      @if (item.message) {
+                        <p
+                          class="text-[0.8125rem] font-medium"
+                          [class]="item.preview ? 'text-danger' : 'text-warn'"
+                          role="alert"
+                        >
+                          {{ t.any(item.message) }}
+                        </p>
+                      }
+                      <div class="flex flex-wrap gap-3">
+                        <div class="flex min-w-[min(11rem,100%)] flex-[2_1_200px] flex-col gap-1">
+                          <label class="text-[0.8125rem] font-medium" [for]="'name-' + item.key"
+                            >{{ t('File name') }} *</label
+                          >
+                          <input
+                            class="text-input"
+                            maxlength="200"
+                            required
+                            [id]="'name-' + item.key"
+                            [value]="item.name"
+                            (input)="patch(item.key, { name: $any($event.target).value })"
+                          />
+                        </div>
+                        <div class="flex min-w-[min(9rem,100%)] flex-[1_1_150px] flex-col gap-1">
+                          <label class="text-[0.8125rem] font-medium" [for]="'zone-' + item.key"
+                            >{{ t('Zone') }} *</label
+                          >
+                          <select
+                            required
+                            [id]="'zone-' + item.key"
+                            (change)="
+                              patch(item.key, {
+                                zoneCd: +$any($event.target).value || null,
+                                nodeCd: null,
+                              })
+                            "
+                          >
+                            <option value="" [selected]="item.zoneCd === null">
+                              {{ t('Choose…') }}
+                            </option>
+                            @for (zone of zones(); track zone.cd) {
+                              <option [value]="zone.cd" [selected]="zone.cd === item.zoneCd">
+                                {{ zone.name }}
+                              </option>
+                            }
+                          </select>
+                        </div>
+                        <div class="flex min-w-[min(9rem,100%)] flex-[1_1_150px] flex-col gap-1">
+                          <label class="text-[0.8125rem] font-medium" [for]="'node-' + item.key"
+                            >{{ t('Scheme') }} *</label
+                          >
+                          <select
+                            required
+                            [id]="'node-' + item.key"
+                            [disabled]="item.zoneCd === null"
+                            [title]="item.zoneCd === null ? t('Choose a zone first') : ''"
+                            (change)="
+                              patch(item.key, { nodeCd: +$any($event.target).value || null })
+                            "
+                          >
+                            <option value="" [selected]="item.nodeCd === null">
+                              {{
+                                item.zoneCd !== null && projects(item.zoneCd).length === 0
+                                  ? t('No schemes in this zone')
+                                  : t('Choose…')
+                              }}
+                            </option>
+                            @for (node of projects(item.zoneCd); track node.cd) {
+                              <option [value]="node.cd" [selected]="node.cd === item.nodeCd">
+                                {{ node.name }}
+                              </option>
+                            }
+                          </select>
+                        </div>
+                        <div class="flex flex-[1_1_100%] flex-col gap-1">
+                          <span class="text-[0.8125rem] font-medium" [id]="'villages-' + item.key"
+                            >{{ t('Villages') }} *</span
+                          >
+                          <app-check-list
+                            [options]="villageOptions()"
+                            [selected]="item.villageIds"
+                            [labelledBy]="'villages-' + item.key"
+                            [emptyText]="
+                              t(
+                                'No village has been added yet. Add villages on the Villages screen.'
+                              )
+                            "
+                            (selectedChange)="patch(item.key, { villageIds: $event })"
+                          />
+                        </div>
+                        <div class="flex flex-[1_1_100%] flex-col gap-1">
+                          <label
+                            class="text-[0.8125rem] font-medium"
+                            [for]="'description-' + item.key"
+                            >{{ t('Description (optional)') }}</label
+                          >
+                          <input
+                            class="text-input"
+                            maxlength="2000"
+                            [id]="'description-' + item.key"
+                            [value]="item.description"
+                            (input)="patch(item.key, { description: $any($event.target).value })"
+                          />
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <button
+                          type="button"
+                          class="btn-primary"
+                          [disabled]="!canSave(item)"
+                          [attr.aria-describedby]="'missing-' + item.key"
+                          (click)="save(item)"
+                        >
+                          {{ t('Save to the portal') }}
+                        </button>
+                        @if (missing(item); as needs) {
+                          @if (needs.length > 0) {
+                            <ul
+                              class="flex flex-wrap gap-x-3 text-xs text-muted"
+                              [id]="'missing-' + item.key"
+                              [attr.aria-label]="t('Before saving:')"
+                            >
+                              @for (problem of needs; track problem.id) {
+                                <li>{{ t.any(problem.message) }}</li>
+                              }
+                            </ul>
+                          }
+                        }
+                      </div>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+
+          <div
+            class="relative min-h-96 min-w-[min(18rem,100%)] flex-[2_1_460px] overflow-hidden rounded-[12px] border border-line"
+          >
+            <div class="absolute inset-0">
+              <div
+                #map
+                class="h-full w-full"
+                role="application"
+                [attr.aria-label]="t('Preview of the selected file on the map')"
+              ></div>
+            </div>
+            <span
+              class="pointer-events-none absolute top-3 left-3 rounded-lg bg-surface/95 px-2.5 py-1 text-xs font-semibold shadow-sm"
+            >
+              {{ t('Preview: {0}', active()?.group?.title ?? t('choose a file to see it here')) }}
+            </span>
+            @if (clicked(); as attributes) {
+              <div
+                class="absolute top-3 right-3 bottom-10 flex w-64 max-w-[70%] flex-col overflow-hidden rounded-[12px] border border-line bg-surface text-[0.8125rem] shadow-lg"
+              >
+                <div class="flex items-center bg-header px-3 py-2 text-white">
+                  <span class="flex-1 font-semibold">{{ t('Feature attributes') }}</span>
+                  <button
+                    type="button"
+                    class="flex size-7 items-center justify-center rounded-md hover:bg-white/15"
+                    [attr.aria-label]="t('Close the attributes')"
+                    (click)="clicked.set(null)"
+                  >
+                    ×
+                  </button>
+                </div>
+                <dl class="min-h-0 flex-1 overflow-y-auto">
+                  @for (attribute of attributes; track attribute.name) {
+                    <div class="border-b border-line-soft px-3 py-1.5">
+                      <dt class="text-xs text-muted">{{ attribute.name }}</dt>
+                      <dd class="break-words">{{ attribute.value }}</dd>
+                    </div>
+                  } @empty {
+                    <dd class="px-3 py-3 text-muted">{{ t('This feature has no attributes.') }}</dd>
+                  }
+                </dl>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- Saved files -->
+  @if (view() === 'list') {
+    <section class="panel !p-0" [attr.aria-label]="t('Saved GIS files')">
+      <div class="flex flex-wrap items-end justify-start gap-3 p-4">
+        <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="file-search">{{
+            t('Search files')
+          }}</label>
+          <input
+            id="file-search"
+            class="text-input"
+            type="search"
+            maxlength="100"
+            [placeholder]="t('Name, file, scheme or uploader')"
+            [value]="paging.text()"
+            (input)="paging.search($any($event.target).value)"
+          />
+        </div>
+        <div class="flex min-w-[min(12rem,100%)] flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="file-zone">{{
+            t('Zone')
+          }}</label>
+          <select id="file-zone" (change)="pickZone(+$any($event.target).value || null)">
+            <option value="" [selected]="zoneFilter() === null">{{ t('All Zones') }}</option>
+            @for (zone of listedZones(); track zone.cd) {
+              <option [value]="zone.cd" [selected]="zone.cd === zoneFilter()">
+                {{ zone.name }}
+              </option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="relative overflow-x-auto">
+        <table class="w-full min-w-250 border-collapse text-sm">
+          <thead>
+            <tr
+              class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+            >
+              <th class="px-4 py-2.5">{{ t('File name') }}</th>
+              <th class="px-4 py-2.5">{{ t('Zone') }}</th>
+              <th class="px-4 py-2.5">{{ t('Scheme') }}</th>
+              <th class="px-4 py-2.5">{{ t('Villages') }}</th>
+              <th class="px-4 py-2.5">{{ t('Description') }}</th>
+              <th class="px-4 py-2.5">{{ t('Uploaded') }}</th>
+              <th class="px-4 py-2.5">
+                <span class="sr-only">{{ t('Actions') }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of datasets() ?? []; track row.id) {
+              <tr class="border-b border-line align-top">
+                <td class="px-4 py-2.5">
+                  <span class="flex items-start gap-2.5">
+                    <svg
+                      class="mt-px shrink-0 text-accent-ink"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.9"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15" />
+                    </svg>
+                    <span>
+                      <span class="font-semibold">{{ row.name }}</span>
+                      @if (row.status === 'PROCESSING') {
+                        <span class="flex items-center gap-1.5 text-xs text-info" role="status"
+                          ><span
+                            class="inline-block size-3 shrink-0 animate-spin rounded-full border-2 border-accent-ink border-t-transparent motion-reduce:animate-none"
+                            aria-hidden="true"
+                          ></span
+                          >{{ row.lastImport?.stage }} · {{ row.lastImport?.progress ?? 0 }}%</span
+                        >
+                      } @else if (row.status === 'FAILED') {
+                        <span class="block max-w-80 text-xs text-danger">{{
+                          row.lastImport?.error
+                        }}</span>
+                      }
+                    </span>
+                  </span>
+                </td>
+                <td class="px-4 py-2.5">{{ row.zoneName ?? '-' }}</td>
+                <td class="px-4 py-2.5">
+                  {{ row.nodeName ?? '-' }}
+                </td>
+                <td class="max-w-60 px-4 py-2.5">
+                  <span class="flex flex-wrap items-center gap-1.5">
+                    @for (
+                      village of expandedRows().has(row.id)
+                        ? row.villages
+                        : row.villages.slice(0, 3);
+                      track village.id
+                    ) {
+                      <span
+                        class="inline-flex h-6 items-center rounded-full border border-line bg-hover px-2.5 text-xs font-semibold whitespace-nowrap"
+                        >{{ village.name }}</span
+                      >
+                    } @empty {
+                      <span class="text-muted">-</span>
+                    }
+                    @if (row.villages.length > 3) {
+                      <button
+                        type="button"
+                        class="cursor-pointer text-[0.8125rem] font-bold text-accent-ink underline"
+                        (click)="toggleRow(row.id)"
+                      >
+                        {{
+                          expandedRows().has(row.id)
+                            ? t('Show less')
+                            : t('+{0} more', row.villages.length - 3)
+                        }}
+                      </button>
+                    }
+                  </span>
+                </td>
+                <td class="max-w-96 px-4 py-2.5 break-words">{{ row.description ?? '-' }}</td>
+                <td class="px-4 py-2.5 whitespace-nowrap">
+                  {{ row.createdAt | date: 'dd/MM/yyyy, HH:mm' }}
+                  <span class="block text-xs text-muted">{{ row.createdBy }}</span>
+                </td>
+                <td class="px-4 py-2.5">
+                  <div class="flex items-center justify-end gap-1.5">
+                    @if (row.status === 'READY') {
+                      <button
+                        type="button"
+                        class="btn-sm"
+                        (click)="mapOf.set({ file: row, download: false })"
+                      >
+                        {{ t('View on map') }}
+                      </button>
+                    }
+                    @if (
+                      row.canUpdate && row.status !== 'PROCESSING' && row.sourceFormat !== 'SURVEY'
+                    ) {
+                      <button type="button" class="btn-sm" (click)="openEdit(row)">
+                        {{ t('Edit') }}
+                      </button>
+                    }
+                    @let canOriginal =
+                      row.canExport && row.version > 0 && row.sourceFormat !== 'SURVEY';
+                    @let canLatest =
+                      row.canExport && row.status === 'READY' && row.sourceFormat !== 'SURVEY';
+                    @let canRemove =
+                      row.canDelete && row.status !== 'PROCESSING' && row.sourceFormat !== 'SURVEY';
+                    @if (canOriginal || canLatest || canRemove) {
+                      <app-row-menu [label]="t('More actions for {0}', row.name)">
+                        @if (canOriginal) {
+                          <button
+                            type="button"
+                            class="menu-item"
+                            role="menuitem"
+                            (click)="download(row)"
+                          >
+                            {{ t('Download original') }}
+                          </button>
+                        }
+                        @if (canLatest) {
+                          <button
+                            type="button"
+                            class="menu-item"
+                            role="menuitem"
+                            (click)="mapOf.set({ file: row, download: true })"
+                          >
+                            {{ t('Download latest') }}
+                          </button>
+                        }
+                        @if (canRemove) {
+                          <button
+                            type="button"
+                            class="menu-item menu-item-danger"
+                            role="menuitem"
+                            (click)="openDelete(row)"
+                          >
+                            {{ t('Delete') }}
+                          </button>
+                        }
+                      </app-row-menu>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">
+                  <app-list-state
+                    [loading]="datasets() === null"
+                    [text]="
+                      paging.q() || zoneFilter() !== null
+                        ? t('No file matches the search.')
+                        : t('No GIS files have been uploaded yet.')
+                    "
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [paging]="paging" />
+    </section>
+  }
+</div>
+
+<!-- Edit -->
+<dialog
+  #editDialog
+  class="m-auto w-[min(560px,92vw)] rounded-[14px] p-0"
+  aria-labelledby="edit-title"
+  (close)="editing.set(null)"
+>
+  <app-dialog-close />
+  <form class="flex flex-col gap-4 p-5" novalidate (submit)="$event.preventDefault(); saveEdit()">
+    <h2 id="edit-title" class="font-display text-lg font-semibold">
+      {{ t('Edit {0}', editing()?.name) }}
+    </h2>
+    <app-problem-list [problems]="editProblems.shown()" />
+    <div class="flex flex-col gap-1">
+      <label class="text-[0.8125rem] font-medium" for="edit-name">{{ t('File name') }} *</label>
+      <input
+        id="edit-name"
+        required
+        class="text-input"
+        maxlength="200"
+        aria-describedby="edit-name-problem"
+        [class.is-invalid]="editProblems.at('edit-name')"
+        [attr.aria-invalid]="!!editProblems.at('edit-name')"
+        [value]="editFields().name"
+        (input)="setEdit({ name: $any($event.target).value })"
+      />
+      @if (editProblems.at('edit-name'); as message) {
+        <span id="edit-name-problem" class="text-xs text-danger">{{ t.any(message) }}</span>
+      }
+    </div>
+    <div class="flex flex-col gap-1">
+      <label class="text-[0.8125rem] font-medium" for="edit-zone">{{ t('Zone') }} *</label>
+      <select
+        id="edit-zone"
+        required
+        aria-describedby="edit-zone-problem"
+        [class.is-invalid]="editProblems.at('edit-zone')"
+        [attr.aria-invalid]="!!editProblems.at('edit-zone')"
+        (change)="setEdit({ zoneCd: +$any($event.target).value || null, nodeCd: null })"
+      >
+        <option value="" [selected]="editFields().zoneCd === null">{{ t('Choose…') }}</option>
+        @for (zone of editZones(); track zone.cd) {
+          <option [value]="zone.cd" [selected]="zone.cd === editFields().zoneCd">
+            {{ zone.name }}
+          </option>
+        }
+      </select>
+      @if (editProblems.at('edit-zone'); as message) {
+        <span id="edit-zone-problem" class="text-xs text-danger">{{ t.any(message) }}</span>
+      }
+    </div>
+    <div class="flex flex-col gap-1">
+      <label class="text-[0.8125rem] font-medium" for="edit-node">{{ t('Scheme') }} *</label>
+      <select
+        id="edit-node"
+        required
+        aria-describedby="edit-node-problem"
+        [class.is-invalid]="editProblems.at('edit-node')"
+        [attr.aria-invalid]="!!editProblems.at('edit-node')"
+        [disabled]="editFields().zoneCd === null"
+        (change)="setEdit({ nodeCd: +$any($event.target).value || null })"
+      >
+        <option value="" [selected]="editFields().nodeCd === null">
+          {{
+            editFields().zoneCd !== null && projects(editFields().zoneCd, editNodes()).length === 0
+              ? t('No schemes in this zone')
+              : t('Choose…')
+          }}
+        </option>
+        @for (node of projects(editFields().zoneCd, editNodes()); track node.cd) {
+          <option [value]="node.cd" [selected]="node.cd === editFields().nodeCd">
+            {{ node.name }}
+          </option>
+        }
+      </select>
+      @if (editProblems.at('edit-node'); as message) {
+        <span id="edit-node-problem" class="text-xs text-danger">{{ t.any(message) }}</span>
+      }
+    </div>
+    <div class="flex flex-col gap-1">
+      <span class="text-[0.8125rem] font-medium" id="edit-villages" tabindex="-1"
+        >{{ t('Villages') }} *</span
+      >
+      <app-check-list
+        labelledBy="edit-villages"
+        [options]="villageOptions()"
+        [selected]="editFields().villageIds"
+        [emptyText]="t('No village has been added yet. Add villages on the Villages screen.')"
+        (selectedChange)="setEdit({ villageIds: $event })"
+      />
+      @if (editProblems.at('edit-villages'); as message) {
+        <span class="field-error">{{ t.any(message) }}</span>
+      }
+    </div>
+    <div class="flex flex-col gap-1">
+      <label class="text-[0.8125rem] font-medium" for="edit-description">{{
+        t('Description (optional)')
+      }}</label>
+      <textarea
+        id="edit-description"
+        class="text-input !h-24 py-2"
+        maxlength="2000"
+        [value]="editFields().description"
+        (input)="setEdit({ description: $any($event.target).value })"
+      ></textarea>
+    </div>
+    @if (dialogError()) {
+      <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+    }
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn-sm" (click)="editDialog.close()">{{ t('Cancel') }}</button>
+      <button type="submit" class="btn-primary" [disabled]="busy()">
+        {{ busy() ? t('Saving…') : t('Save changes') }}
+      </button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Delete -->
+<dialog
+  #deleteDialog
+  class="m-auto w-[min(480px,92vw)] rounded-[14px] p-0"
+  aria-labelledby="delete-title"
+  (close)="deleting.set(null)"
+>
+  <app-dialog-close />
+  <div class="flex flex-col gap-4 p-5">
+    <h2 id="delete-title" class="font-display text-lg font-semibold">
+      {{ t('Delete {0}?', deleting()?.name) }}
+    </h2>
+    <p class="text-sm">
+      {{
+        t(
+          'The file and its {0} features are removed from the map for everyone, together with the styles of its layers. This cannot be undone. The record that it was uploaded and deleted is kept.',
+          deleting()?.featureCount?.toLocaleString('en-IN')
+        )
+      }}
+    </p>
+    @if (dialogError()) {
+      <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+    }
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn-sm" (click)="deleteDialog.close()">
+        {{ t('Keep the file') }}
+      </button>
+      <button type="button" class="btn-danger" [disabled]="busy()" (click)="confirmDelete()">
+        {{ busy() ? t('Deleting…') : t('Delete the file') }}
+      </button>
+    </div>
+  </div>
+</dialog>
+
+@if (mapOf(); as open) {
+  <div
+    class="fixed inset-0 z-50 flex flex-col bg-surface"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="t('Map of {0}', open.file.name)"
+  >
+    <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+      <h2 class="font-display text-lg font-semibold">
+        {{ open.download ? t('Latest data of {0}', open.file.name) : open.file.name }}
+      </h2>
+      <button type="button" class="btn-sm" (click)="mapOf.set(null)">{{ t('Close') }}</button>
+    </div>
+    <app-dataset-map class="min-h-0 flex-1" [dataset]="open.file" [download]="open.download" />
+  </div>
+}

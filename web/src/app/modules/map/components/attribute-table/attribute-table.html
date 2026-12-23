@@ -1,0 +1,190 @@
+<section
+  class="flex h-full min-h-0 flex-col bg-surface"
+  [attr.aria-label]="t('Attribute table of {0}', layer().name)"
+>
+  <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+    <h2 class="font-display mr-2 text-[0.9375rem] font-semibold">{{ layer().name }}</h2>
+    <span class="text-[0.8125rem] text-muted" aria-live="polite">
+      @if (loading()) {
+        {{ t('Loading…') }}
+      } @else {
+        {{
+          more()
+            ? t('{0}–{1} of more than {2}', from(), to(), format(total()))
+            : t('{0}–{1} of {2}', from(), to(), format(total()))
+        }}
+      }
+    </span>
+    <div class="flex-1"></div>
+    <label class="sr-only" for="table-search">{{ t('Search all attributes') }}</label>
+    <input
+      id="table-search"
+      type="search"
+      class="h-9 w-52 rounded-lg border border-control px-2.5 text-[0.8125rem]"
+      [placeholder]="t('Search all attributes')"
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+    />
+    @if (layer().canExport) {
+      <label class="sr-only" for="table-export">{{ t('Export these rows') }}</label>
+      <select
+        id="table-export"
+        class="!h-9 !min-h-9 !text-[0.8125rem]"
+        [disabled]="exporting()"
+        (change)="download($any($event.target).value); $any($event.target).value = ''"
+      >
+        <option value="">{{ exporting() ? t('Preparing…') : t('Export…') }}</option>
+        @for (item of formats; track item.value) {
+          <option [value]="item.value">{{ t.any(item.label) }}</option>
+        }
+      </select>
+    }
+    <button
+      type="button"
+      class="btn-sm"
+      [disabled]="offset() === 0 || loading()"
+      (click)="page(-1)"
+    >
+      {{ t('Previous') }}
+    </button>
+    <button type="button" class="btn-sm" [disabled]="!hasNext() || loading()" (click)="page(1)">
+      {{ t('Next') }}
+    </button>
+    <button
+      type="button"
+      class="btn-sm"
+      [attr.aria-label]="t('Close the attribute table')"
+      (click)="closed.emit()"
+    >
+      {{ t('Close') }}
+    </button>
+  </div>
+
+  <div
+    class="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-2 text-[0.8125rem]"
+  >
+    <span class="font-medium">{{ t('Filter') }}</span>
+    <label class="sr-only" for="filter-attribute">{{ t('Attribute') }}</label>
+    <select
+      id="filter-attribute"
+      class="!h-9 !min-h-9 !text-[0.8125rem]"
+      [value]="draft().attribute"
+      (change)="setDraft({ attribute: $any($event.target).value })"
+    >
+      @for (column of columns(); track column.name) {
+        <option [value]="column.name" [selected]="column.name === draft().attribute">
+          {{ column.name }}
+        </option>
+      }
+    </select>
+    <label class="sr-only" for="filter-op">{{ t('Comparison') }}</label>
+    <select
+      id="filter-op"
+      class="!h-9 !min-h-9 !text-[0.8125rem]"
+      (change)="setDraft({ op: $any($event.target).value })"
+    >
+      @for (op of draftOps(); track op.op) {
+        <option [value]="op.op" [selected]="op.op === draft().op">{{ t.any(op.label) }}</option>
+      }
+    </select>
+    @if (draftNeedsValue()) {
+      <label class="sr-only" for="filter-value">{{ t('Value') }}</label>
+      <input
+        id="filter-value"
+        class="h-9 w-40 rounded-lg border border-control bg-surface px-2.5"
+        [placeholder]="t('Value')"
+        [value]="draft().value"
+        (input)="setDraft({ value: $any($event.target).value })"
+        (keydown.enter)="addFilter()"
+      />
+    }
+    <button type="button" class="btn-sm" (click)="addFilter()">{{ t('Add filter') }}</button>
+    @for (filter of filters(); track $index) {
+      <span class="flex items-center gap-1 rounded-full bg-good-soft py-1 pr-1 pl-3 text-good">
+        {{ describe(filter) }}
+        <button
+          type="button"
+          class="flex size-6 items-center justify-center rounded-full hover:bg-tint"
+          [attr.aria-label]="t('Remove the filter {0}', describe(filter))"
+          (click)="removeFilter($index)"
+        >
+          ×
+        </button>
+      </span>
+    }
+    @if (filters().length > 0) {
+      <label class="ml-1 flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          [checked]="onMap()"
+          (change)="toggleOnMap($any($event.target).checked)"
+        />
+        {{ t('Show only these on the map') }}
+      </label>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="px-3 py-2 text-[0.8125rem] font-medium text-danger" role="alert">
+      {{ t.any(error()) }}
+    </p>
+  }
+
+  <div class="relative min-h-0 flex-1 overflow-auto">
+    <table class="w-full border-collapse text-[0.8125rem]">
+      <thead class="sticky top-0 z-[1] bg-surface shadow-[0_1px_0_var(--color-line)]">
+        <tr class="text-left">
+          @for (column of columns(); track column.name) {
+            <th
+              class="px-0 py-0 font-semibold whitespace-nowrap"
+              [attr.aria-sort]="
+                sort() === column.name ? (descending() ? 'descending' : 'ascending') : 'none'
+              "
+            >
+              <button
+                type="button"
+                class="flex w-full items-center gap-1 px-3 py-2 text-left hover:bg-hover"
+                [class.justify-end]="column.type === 'number'"
+                (click)="sortBy(column.name)"
+              >
+                {{ column.name }}
+                <span aria-hidden="true" class="text-[0.625rem] text-muted">{{
+                  sort() === column.name ? (descending() ? '▼' : '▲') : '↕'
+                }}</span>
+              </button>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr
+            class="cursor-pointer border-b border-line-soft hover:bg-surface-2"
+            [class.bg-tint]="row.id === selectedId()"
+            [class.font-semibold]="row.id === selectedId()"
+            tabindex="0"
+            (click)="picked.emit(row.id)"
+            (keydown.enter)="picked.emit(row.id)"
+          >
+            @for (column of columns(); track column.name) {
+              <td
+                class="max-w-80 truncate px-3 py-1.5"
+                [class.text-right]="column.type === 'number'"
+              >
+                {{ format(row.properties[column.name]) }}
+              </td>
+            }
+          </tr>
+        } @empty {
+          @if (!loading()) {
+            <tr>
+              <td class="px-3 py-6 text-center text-muted" [attr.colspan]="columns().length || 1">
+                {{ t('No features match.') }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

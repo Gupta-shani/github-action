@@ -1,0 +1,631 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Survey form')"
+    [sub]="
+      t(
+        'Scheme surveys use the scheme form and village surveys the village form. A field reads an attribute of the GIS files (by name) or collects something new.'
+      )
+    "
+  >
+    @if (overview()?.canEdit && !editing()) {
+      <button type="button" class="btn-primary" (click)="startDraft()">
+        {{ t('Edit the form') }}
+      </button>
+    }
+  </app-page-head>
+
+  <div class="tabs" role="tablist" [attr.aria-label]="t('Survey form')">
+    @for (formType of formTypes; track formType) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [attr.aria-selected]="type() === formType"
+        (click)="showType(formType)"
+      >
+        {{ t(formTypeLabel[formType]) }}
+      </button>
+    }
+  </div>
+
+  <div id="form-alert" tabindex="-1" class="flex flex-col gap-2 outline-none empty:hidden">
+    @if (checked() && problems().length > 0) {
+      <div class="notice notice-error" role="alert">
+        <p class="text-[0.8125rem] font-semibold text-danger">
+          {{
+            problems().length === 1
+              ? t('Fix 1 thing before saving:')
+              : t('Fix {0} things before saving:', problems().length)
+          }}
+        </p>
+        <ul class="mt-1.5 flex list-disc flex-col gap-1 pl-5 text-[0.8125rem] text-danger">
+          @for (p of problems(); track p.id) {
+            <li>
+              <button
+                type="button"
+                class="text-left underline underline-offset-2"
+                (click)="goTo(p.id)"
+              >
+                @if (p.field) {
+                  {{ t('Field {0}', p.field) }}{{ p.label ? ' · ' + p.label : '' }}:
+                } @else if (p.box) {
+                  {{ t(p.box) }}:
+                }
+                {{ t(p.message) }}
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    @if (error()) {
+      <p class="field-error" role="alert">{{ t.any(error()) }}</p>
+    }
+  </div>
+  @if (saved()) {
+    <p class="text-[0.8125rem] font-medium text-good" role="status">{{ saved() }}</p>
+  }
+
+  @if (overview(); as o) {
+    @if (!editing()) {
+      <section class="panel !p-0" [attr.aria-label]="t('Published form')">
+        <div class="flex flex-wrap items-center gap-3 px-4 pt-4 pb-2">
+          <h2 class="text-base font-semibold">
+            {{ o.published?.name ?? t('No form published yet') }}
+          </h2>
+          @if (o.published; as p) {
+            <span class="tag bg-good-soft text-good">{{
+              t('Published version {0}', p.version)
+            }}</span>
+            <span class="text-[0.8125rem] text-muted"
+              >{{ p.publishedAt | date: 'dd/MM/yyyy, HH:mm' }} · {{ p.publishedBy ?? '' }}</span
+            >
+          }
+          @if (o.draft; as d) {
+            <span class="tag bg-warn-soft text-warn">{{
+              t('Draft version {0} not published', d.version)
+            }}</span>
+          }
+        </div>
+        @if (o.published; as p) {
+          <p class="px-4 pb-2 text-[0.8125rem] text-muted">
+            {{
+              t(
+                'Plot distance limit {0} m · GPS accuracy limit {1} m',
+                p.maxDistanceM,
+                p.maxAccuracyM
+              )
+            }}
+          </p>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-200 border-collapse text-sm">
+              <thead>
+                <tr
+                  class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+                >
+                  <th class="px-4 py-2.5">{{ t('Field') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Source') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Type') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Access') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Required') }}</th>
+                  <th class="px-4 py-2.5">{{ t('Show when') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (field of p.fields; track field.key) {
+                  <tr class="border-b border-line">
+                    <td class="px-4 py-2">
+                      {{ field.label }} <span class="text-muted">{{ field.labelHi ?? '' }}</span>
+                      @if (field.section) {
+                        <div class="text-xs text-muted">{{ t('Section: {0}', field.section) }}</div>
+                      }
+                    </td>
+                    <td class="px-4 py-2 text-[0.8125rem]">
+                      {{
+                        field.source === 'FILE'
+                          ? t('File: {0}', field.attribute ?? '')
+                          : t('New field')
+                      }}
+                    </td>
+                    <td class="px-4 py-2 text-[0.8125rem]">{{ t.any(typeLabel[field.type]) }}</td>
+                    <td class="px-4 py-2 text-[0.8125rem]">
+                      {{ t.any(accessLabel[field.access]) }}
+                    </td>
+                    <td class="px-4 py-2 text-[0.8125rem]">
+                      {{
+                        field.required
+                          ? t('Yes')
+                          : field.requiredWhen
+                            ? t('When {0}', ruleText(field.requiredWhen))
+                            : t('No')
+                      }}
+                    </td>
+                    <td class="px-4 py-2 text-[0.8125rem]">
+                      {{ field.showWhen ? ruleText(field.showWhen) : '–' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="px-4 pb-4 text-[0.8125rem] text-muted">
+            {{ t('The app cannot take surveys until a form is published.') }}
+          </p>
+        }
+      </section>
+    } @else {
+      <section
+        class="panel flex flex-col gap-4"
+        [attr.aria-label]="t('Form draft')"
+        (focusout)="touch($event)"
+      >
+        <div class="flex flex-wrap gap-3">
+          <div class="flex min-w-60 flex-1 flex-col gap-1.5">
+            <label class="text-[0.8125rem] font-medium text-label" for="form-name">{{
+              t('Form name')
+            }}</label>
+            <input
+              id="form-name"
+              class="text-input"
+              [class.is-invalid]="problem('form-name')"
+              [attr.aria-invalid]="!!problem('form-name')"
+              [attr.aria-describedby]="'form-name' + '-problem'"
+              maxlength="200"
+              [value]="name()"
+              (input)="name.set($any($event.target).value)"
+            />
+            <ng-container
+              [ngTemplateOutlet]="problemText"
+              [ngTemplateOutletContext]="{ $implicit: 'form-name' }"
+            />
+          </div>
+          <div class="flex min-w-60 flex-1 flex-col gap-1.5">
+            <label class="text-[0.8125rem] font-medium text-label" for="form-name-hi">{{
+              t('Form name in Hindi')
+            }}</label>
+            <input
+              id="form-name-hi"
+              class="text-input"
+              maxlength="200"
+              [value]="nameHi()"
+              (input)="nameHi.set($any($event.target).value)"
+            />
+          </div>
+          <div class="flex w-44 flex-col gap-1.5">
+            <label class="text-[0.8125rem] font-medium text-label" for="form-distance">{{
+              t('Distance limit (m)')
+            }}</label>
+            <input
+              id="form-distance"
+              class="text-input"
+              [class.is-invalid]="problem('form-distance')"
+              [attr.aria-invalid]="!!problem('form-distance')"
+              [attr.aria-describedby]="'form-distance-help form-distance-problem'"
+              type="number"
+              min="5"
+              [value]="maxDistanceM()"
+              (input)="maxDistanceM.set(+$any($event.target).value)"
+            />
+            <p id="form-distance-help" class="text-xs text-muted">
+              {{ t('Farther from the plot, the app cannot send a survey.') }}
+            </p>
+            <ng-container
+              [ngTemplateOutlet]="problemText"
+              [ngTemplateOutletContext]="{ $implicit: 'form-distance' }"
+            />
+          </div>
+          <div class="flex w-44 flex-col gap-1.5">
+            <label class="text-[0.8125rem] font-medium text-label" for="form-accuracy">{{
+              t('GPS accuracy limit (m)')
+            }}</label>
+            <input
+              id="form-accuracy"
+              class="text-input"
+              [class.is-invalid]="problem('form-accuracy')"
+              [attr.aria-invalid]="!!problem('form-accuracy')"
+              [attr.aria-describedby]="'form-accuracy' + '-problem'"
+              type="number"
+              min="1"
+              max="500"
+              [value]="maxAccuracyM()"
+              (input)="maxAccuracyM.set(+$any($event.target).value)"
+            />
+            <ng-container
+              [ngTemplateOutlet]="problemText"
+              [ngTemplateOutletContext]="{ $implicit: 'form-accuracy' }"
+            />
+          </div>
+        </div>
+
+        @for (draft of fields(); track draft.id; let i = $index; let last = $last) {
+          <fieldset class="flex flex-col gap-3 rounded-[10px] border border-line p-3">
+            <legend class="px-1 text-[0.8125rem] font-semibold">{{ t('Field {0}', i + 1) }}</legend>
+            <div class="flex flex-wrap gap-3">
+              <div class="flex w-44 flex-col gap-1">
+                <label class="text-xs text-label" [for]="'key-' + draft.id">{{ t('Key') }}</label>
+                <input
+                  [id]="'key-' + draft.id"
+                  class="text-input"
+                  [class.is-invalid]="problem('key-' + draft.id)"
+                  [attr.aria-invalid]="!!problem('key-' + draft.id)"
+                  [attr.aria-describedby]="'key-' + draft.id + '-problem'"
+                  maxlength="63"
+                  [value]="draft.field.key"
+                  (input)="set(draft.id, { key: $any($event.target).value })"
+                />
+                <ng-container
+                  [ngTemplateOutlet]="problemText"
+                  [ngTemplateOutletContext]="{ $implicit: 'key-' + draft.id }"
+                />
+              </div>
+              <div class="flex min-w-48 flex-1 flex-col gap-1">
+                <label class="text-xs text-label" [for]="'label-' + draft.id">{{
+                  t('Label')
+                }}</label>
+                <input
+                  [id]="'label-' + draft.id"
+                  class="text-input"
+                  [class.is-invalid]="problem('label-' + draft.id)"
+                  [attr.aria-invalid]="!!problem('label-' + draft.id)"
+                  [attr.aria-describedby]="'label-' + draft.id + '-problem'"
+                  maxlength="200"
+                  [value]="draft.field.label"
+                  (input)="set(draft.id, { label: $any($event.target).value })"
+                />
+                <ng-container
+                  [ngTemplateOutlet]="problemText"
+                  [ngTemplateOutletContext]="{ $implicit: 'label-' + draft.id }"
+                />
+              </div>
+              <div class="flex min-w-48 flex-1 flex-col gap-1">
+                <label class="text-xs text-label" [for]="'label-hi-' + draft.id">{{
+                  t('Label in Hindi')
+                }}</label>
+                <input
+                  [id]="'label-hi-' + draft.id"
+                  class="text-input"
+                  maxlength="200"
+                  [value]="draft.field.labelHi ?? ''"
+                  (input)="set(draft.id, { labelHi: $any($event.target).value })"
+                />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-start gap-3">
+              <div class="flex w-40 flex-col gap-1">
+                <label class="text-xs text-label" [for]="'source-' + draft.id">{{
+                  t('Source')
+                }}</label>
+                <select
+                  [id]="'source-' + draft.id"
+                  [disabled]="draft.field.type === 'PHOTO'"
+                  (change)="set(draft.id, { source: $any($event.target).value })"
+                >
+                  <option value="FILE" [selected]="draft.field.source === 'FILE'">
+                    {{ t('File attribute') }}
+                  </option>
+                  <option value="NEW" [selected]="draft.field.source === 'NEW'">
+                    {{ t('New field') }}
+                  </option>
+                </select>
+              </div>
+              @if (draft.field.source === 'FILE') {
+                <div class="flex min-w-48 flex-col gap-1">
+                  <label class="text-xs text-label" [for]="'attr-' + draft.id">{{
+                    t('Attribute in the files')
+                  }}</label>
+                  <select
+                    [id]="'attr-' + draft.id"
+                    [class.is-invalid]="problem('attr-' + draft.id)"
+                    [attr.aria-invalid]="!!problem('attr-' + draft.id)"
+                    [attr.aria-describedby]="'attr-' + draft.id + '-problem'"
+                    (change)="set(draft.id, { attribute: $any($event.target).value })"
+                  >
+                    <option value="" disabled [selected]="!draft.field.attribute">
+                      {{ t('Choose') }}
+                    </option>
+                    @for (attribute of attributes(); track attribute.name) {
+                      <option
+                        [value]="attribute.name"
+                        [selected]="attribute.name === draft.field.attribute"
+                      >
+                        {{ attribute.name }} ({{
+                          attribute.layers === 1 ? t('1 layer') : t('{0} layers', attribute.layers)
+                        }})
+                      </option>
+                    }
+                  </select>
+                  <ng-container
+                    [ngTemplateOutlet]="problemText"
+                    [ngTemplateOutletContext]="{ $implicit: 'attr-' + draft.id }"
+                  />
+                </div>
+              }
+              <div class="flex w-44 flex-col gap-1">
+                <label class="text-xs text-label" [for]="'type-' + draft.id">{{ t('Type') }}</label>
+                <select
+                  [id]="'type-' + draft.id"
+                  (change)="set(draft.id, { type: $any($event.target).value })"
+                >
+                  @for (type of types; track type) {
+                    <option [value]="type" [selected]="type === draft.field.type">
+                      {{ t.any(typeLabel[type]) }}
+                    </option>
+                  }
+                </select>
+              </div>
+              <div class="flex w-40 flex-col gap-1">
+                <label class="text-xs text-label" [for]="'access-' + draft.id">{{
+                  t('Access')
+                }}</label>
+                <select
+                  [id]="'access-' + draft.id"
+                  [disabled]="draft.field.type === 'NOTE'"
+                  (change)="set(draft.id, { access: $any($event.target).value })"
+                >
+                  @for (access of accesses; track access) {
+                    <option [value]="access" [selected]="access === draft.field.access">
+                      {{ t.any(accessLabel[access]) }}
+                    </option>
+                  }
+                </select>
+              </div>
+              <label class="mt-5 flex min-h-11 items-center gap-2 text-[0.8125rem]">
+                <input
+                  type="checkbox"
+                  [checked]="draft.field.required"
+                  [disabled]="draft.field.type === 'NOTE'"
+                  (change)="set(draft.id, { required: $any($event.target).checked })"
+                />
+                {{ t('Required') }}
+              </label>
+              <div class="flex w-44 flex-col gap-1">
+                <label class="text-xs text-label" [for]="'section-' + draft.id">{{
+                  t('Section')
+                }}</label>
+                <input
+                  [id]="'section-' + draft.id"
+                  class="text-input"
+                  maxlength="80"
+                  [value]="draft.field.section ?? ''"
+                  (input)="set(draft.id, { section: $any($event.target).value })"
+                />
+              </div>
+            </div>
+            @if (draft.field.type === 'SELECT' || draft.field.type === 'MULTI_SELECT') {
+              <div class="flex flex-col gap-1">
+                <label class="text-xs text-label" [for]="'options-' + draft.id">{{
+                  t('Choices: one per line, "value | English | Hindi"')
+                }}</label>
+                <textarea
+                  [id]="'options-' + draft.id"
+                  class="text-input min-h-20 font-mono text-xs"
+                  [class.is-invalid]="problem('options-' + draft.id)"
+                  [attr.aria-invalid]="!!problem('options-' + draft.id)"
+                  [attr.aria-describedby]="'options-' + draft.id + '-problem'"
+                  [value]="draft.options"
+                  (input)="setOptions(draft.id, $any($event.target).value)"
+                ></textarea>
+                <ng-container
+                  [ngTemplateOutlet]="problemText"
+                  [ngTemplateOutletContext]="{ $implicit: 'options-' + draft.id }"
+                />
+              </div>
+            }
+            <div class="flex flex-wrap items-start gap-3">
+              @if (draft.field.type === 'INTEGER' || draft.field.type === 'DECIMAL') {
+                <div class="flex w-32 flex-col gap-1">
+                  <label class="text-xs text-label" [for]="'min-' + draft.id">{{
+                    t('Smallest')
+                  }}</label>
+                  <input
+                    [id]="'min-' + draft.id"
+                    class="text-input"
+                    type="number"
+                    [value]="num(draft.field.min)"
+                    (input)="setNumber(draft.id, 'min', $any($event.target).value)"
+                  />
+                </div>
+                <div class="flex w-32 flex-col gap-1">
+                  <label class="text-xs text-label" [for]="'max-' + draft.id">{{
+                    t('Largest')
+                  }}</label>
+                  <input
+                    [id]="'max-' + draft.id"
+                    class="text-input"
+                    [class.is-invalid]="problem('max-' + draft.id)"
+                    [attr.aria-invalid]="!!problem('max-' + draft.id)"
+                    [attr.aria-describedby]="'max-' + draft.id + '-problem'"
+                    type="number"
+                    [value]="num(draft.field.max)"
+                    (input)="setNumber(draft.id, 'max', $any($event.target).value)"
+                  />
+                  <ng-container
+                    [ngTemplateOutlet]="problemText"
+                    [ngTemplateOutletContext]="{ $implicit: 'max-' + draft.id }"
+                  />
+                </div>
+              }
+              @if (draft.field.type === 'PHOTO') {
+                <div class="flex w-32 flex-col gap-1">
+                  <label class="text-xs text-label" [for]="'minp-' + draft.id">{{
+                    t('Fewest photos')
+                  }}</label>
+                  <input
+                    [id]="'minp-' + draft.id"
+                    class="text-input"
+                    [class.is-invalid]="problem('minp-' + draft.id)"
+                    [attr.aria-invalid]="!!problem('minp-' + draft.id)"
+                    [attr.aria-describedby]="'minp-' + draft.id + '-problem'"
+                    type="number"
+                    min="0"
+                    [value]="num(draft.field.minPhotos)"
+                    (input)="setNumber(draft.id, 'minPhotos', $any($event.target).value)"
+                  />
+                  <ng-container
+                    [ngTemplateOutlet]="problemText"
+                    [ngTemplateOutletContext]="{ $implicit: 'minp-' + draft.id }"
+                  />
+                </div>
+                <div class="flex w-32 flex-col gap-1">
+                  <label class="text-xs text-label" [for]="'maxp-' + draft.id">{{
+                    t('Most photos')
+                  }}</label>
+                  <input
+                    [id]="'maxp-' + draft.id"
+                    class="text-input"
+                    [class.is-invalid]="problem('maxp-' + draft.id)"
+                    [attr.aria-invalid]="!!problem('maxp-' + draft.id)"
+                    [attr.aria-describedby]="'maxp-' + draft.id + '-problem'"
+                    type="number"
+                    min="1"
+                    [value]="num(draft.field.maxPhotos)"
+                    (input)="setNumber(draft.id, 'maxPhotos', $any($event.target).value)"
+                  />
+                  <ng-container
+                    [ngTemplateOutlet]="problemText"
+                    [ngTemplateOutletContext]="{ $implicit: 'maxp-' + draft.id }"
+                  />
+                </div>
+              }
+              <ng-container
+                [ngTemplateOutlet]="ruleEditor"
+                [ngTemplateOutletContext]="{
+                  draft,
+                  which: 'showWhen',
+                  label: t('Show only when'),
+                  none: t('Always shown'),
+                }"
+              />
+              @if (
+                draft.field.access === 'EDITABLE' &&
+                draft.field.type !== 'NOTE' &&
+                !draft.field.required
+              ) {
+                <ng-container
+                  [ngTemplateOutlet]="ruleEditor"
+                  [ngTemplateOutletContext]="{
+                    draft,
+                    which: 'requiredWhen',
+                    label: t('Required only when'),
+                    none: t('Not required'),
+                  }"
+                />
+              }
+              <span class="ml-auto flex gap-2 self-end">
+                <button
+                  type="button"
+                  class="btn-sm"
+                  [disabled]="i === 0"
+                  [attr.aria-label]="t('Move field {0} up', i + 1)"
+                  (click)="move(draft.id, -1)"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="btn-sm"
+                  [disabled]="last"
+                  [attr.aria-label]="t('Move field {0} down', i + 1)"
+                  (click)="move(draft.id, 1)"
+                >
+                  ↓
+                </button>
+                <button type="button" class="btn-sm text-danger" (click)="remove(draft.id)">
+                  {{ t('Remove') }}
+                </button>
+              </span>
+            </div>
+          </fieldset>
+        } @empty {
+          <p class="text-[0.8125rem] text-muted">{{ t('No field yet. Add the first one.') }}</p>
+        }
+
+        <div class="flex flex-wrap justify-between gap-2.5 border-t border-line-soft pt-4">
+          <button type="button" class="btn-sm" (click)="add()">{{ t('Add field') }}</button>
+          <span class="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              class="btn-sm text-danger"
+              [disabled]="busy()"
+              (click)="discard()"
+            >
+              {{ t('Discard draft') }}
+            </button>
+            <button type="button" class="btn-sm" [disabled]="busy()" (click)="save()">
+              {{ t('Save draft') }}
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="busy() || fields().length === 0"
+              (click)="save(true)"
+            >
+              {{ t('Publish') }}
+            </button>
+          </span>
+        </div>
+      </section>
+    }
+  } @else if (!error()) {
+    <app-list-state [loading]="true" />
+  }
+</div>
+
+<!-- One rule editor for "show only when" and "required only when": a field of the form, how it is compared, a value. -->
+<ng-template #ruleEditor let-draft="draft" let-which="which" let-label="label" let-none="none">
+  <div class="flex min-w-44 flex-col gap-1">
+    <label class="text-xs text-label" [for]="which + '-' + draft.id">{{ label }}</label>
+    <select
+      [id]="which + '-' + draft.id"
+      [class.is-invalid]="problem(which + '-' + draft.id)"
+      [attr.aria-invalid]="!!problem(which + '-' + draft.id)"
+      [attr.aria-describedby]="which + '-' + draft.id + '-problem'"
+      (change)="setRule(draft.id, which, 'field', $any($event.target).value)"
+    >
+      <option value="" [selected]="!draft.field[which]">{{ none }}</option>
+      @for (key of keys(); track key) {
+        @if (key !== draft.field.key) {
+          <option [value]="key" [selected]="key === draft.field[which]?.field">{{ key }}</option>
+        }
+      }
+    </select>
+    <ng-container
+      [ngTemplateOutlet]="problemText"
+      [ngTemplateOutletContext]="{ $implicit: which + '-' + draft.id }"
+    />
+  </div>
+  @if (draft.field[which]; as rule) {
+    <div class="flex w-36 flex-col gap-1">
+      <label class="text-xs text-label" [for]="which + '-op-' + draft.id">{{ t('Rule') }}</label>
+      <select
+        [id]="which + '-op-' + draft.id"
+        (change)="setRule(draft.id, which, 'op', $any($event.target).value)"
+      >
+        @for (op of ops; track op) {
+          <option [value]="op" [selected]="op === rule.op">{{ t.any(opLabel[op]) }}</option>
+        }
+      </select>
+    </div>
+    @if (rule.op === 'eq' || rule.op === 'ne') {
+      <div class="flex w-40 flex-col gap-1">
+        <label class="text-xs text-label" [for]="which + '-value-' + draft.id">{{
+          t('Value')
+        }}</label>
+        <input
+          [id]="which + '-value-' + draft.id"
+          class="text-input"
+          [value]="rule.value ?? ''"
+          (input)="setRule(draft.id, which, 'value', $any($event.target).value)"
+        />
+      </div>
+    }
+  }
+</ng-template>
+
+<!-- The message under a box: what to change, in plain words. Its id is what the box's aria-describedby names. -->
+<ng-template #problemText let-id>
+  @if (problem(id); as message) {
+    <span [id]="id + '-problem'" class="text-xs text-danger">{{ t(message) }}</span>
+  }
+</ng-template>

@@ -1,0 +1,18 @@
+# Tile server. It is reachable from this host only: the API checks the caller's access and then asks Martin for the tile.
+listen_addresses: '127.0.0.1:3010'
+# Tiles are cached by the API (which knows when a layer changes), not here.
+cache_size_mb: 0
+postgres:
+  # Built from .env (role portal_tiles). Martin reads only the URL form, so DB_TILES_PASSWORD must be letters and digits.
+  connection_string: postgresql://portal_tiles:${DB_TILES_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}
+  pool_size: 16
+  auto_publish: false
+  functions:
+    layer_mvt:
+      schema: gis
+      function: layer_mvt
+      minzoom: 0
+      maxzoom: 22
+# Glyphs for the labels on the map (Noto Sans, SIL Open Font License), so the map needs no outside font service.
+fonts:
+  - /fonts

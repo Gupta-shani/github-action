@@ -1,0 +1,1258 @@
+@import 'tailwindcss';
+
+/*
+ * The design system of the portal (the "v2" canvas look): a teal accent, a soft teal-grey page, white cards with a
+ * 14px corner and a faint teal wash at the top, a teal banner heading every screen, and a side menu and top bar that
+ * follow the theme (light in light, navy in dark, black in high contrast). Plus Jakarta Sans, Noto Sans Devanagari for Hindi.
+ * Every colour has a name here, a dark value under :root[data-theme='dark'] and a high-contrast value under
+ * :root[data-contrast='high']. Use the names (bg-surface, text-muted, border-line, text-accent-ink, ...), never a hex.
+ */
+@theme {
+  --color-header: #111827; /* dark tooltips and dark panel heads, every theme */
+  --color-page: #ecf1f1;
+  --color-line: #dfe6e7; /* card and box borders */
+  --color-ink: #111827;
+  --color-muted: #5f6673;
+  --color-accent: #0a6a74;
+  --color-accent-strong: #08575f; /* a filled button under the pointer */
+  --color-accent-ink: #0a6a74; /* accent used as text or icon on a surface */
+  --color-on-accent: #ffffff; /* text on an accent fill */
+  --color-surface: #ffffff; /* panels, dialogs, inputs */
+  --color-surface-2: #f7f8fa; /* table heads and other quiet fills */
+  --color-hover: #f1f4f6;
+  --color-tint: #e6f4f3; /* selected or hovered, in the accent colour */
+  --color-tint-strong: #cde9e6;
+  --color-tint-line: #9ed3ce;
+  --color-line-soft: #eef0f3; /* lines between rows */
+  --color-control: #8a93a0; /* border of inputs and buttons (3:1 on white, WCAG 1.4.11) */
+  --color-label: #374151;
+  --color-danger: #8a2f28; /* error text on a surface */
+  --color-danger-line: #efcdc9; /* border of a delete button or an error notice */
+  --color-warn: #865a00;
+  --color-good: #1f6b56; /* a number that moved the right way */
+  --color-info: #2b5682;
+  /* Soft fills behind status chips and notices, each read with its own colour above as text. */
+  --color-info-soft: #eef4fa;
+  --color-warn-soft: #fcf6e8;
+  --color-good-soft: #ecf6f2;
+  --color-danger-soft: #fcf1f0;
+  --color-danger-fill: #b9473d; /* a button that deletes or revokes, white text on it */
+  --color-danger-fill-strong: #9d3a31;
+  /* The side menu and the top bar. */
+  --color-side: #f3f8f8;
+  --color-side-line: #cfe0dd;
+  --color-side-ink: #0f2f33; /* the portal name, an open group */
+  --color-side-text: #374151;
+  --color-side-sub: #5f6673; /* the pages of a group */
+  --color-side-hover: #e4f0ee;
+  --color-side-current: #d9eeea; /* the page being shown */
+  --color-side-current-ink: #0a5f68;
+  --color-bar: #ffffff; /* the top bar */
+  --font-sans:
+    'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: var(--font-sans);
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 14px rgb(16 24 40 / 0.05);
+  --shadow-lift: 0 6px 16px -10px rgb(17 24 39 / 0.18);
+  --shadow-pop: 0 12px 28px -14px rgb(17 24 39 / 0.28), 0 2px 6px rgb(17 24 39 / 0.06);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Breakpoint ladder, smallest phone to 4K. Tailwind's own sm/md/lg/xl/2xl stay as they are. */
+  --breakpoint-3xs: 20rem; /* 320 small phone */
+  --breakpoint-2xs: 22.5rem; /* 360 */
+  --breakpoint-xs: 26.25rem; /* 420 large phone */
+  --breakpoint-phablet: 30rem; /* 480 */
+  --breakpoint-tablet-s: 37.5rem; /* 600 small tablet */
+  /* sm 640, md 768 tablet, */
+  --breakpoint-tablet-l: 51.25rem; /* 820 */
+  --breakpoint-laptop-s: 56.25rem; /* 900 */
+  /* lg 1024 laptop, */
+  --breakpoint-laptop-m: 68.75rem; /* 1100 */
+  /* xl 1280 desktop, */
+  --breakpoint-laptop-l: 85.375rem; /* 1366 */
+  --breakpoint-desktop-m: 90rem; /* 1440 */
+  /* 2xl 1536, */
+  --breakpoint-desktop-l: 105rem; /* 1680 */
+  --breakpoint-fhd: 120rem; /* 1920 */
+  --breakpoint-qhd: 160rem; /* 2560 */
+  --breakpoint-uhd: 240rem; /* 3840 */
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #0d131d;
+  --color-line: #232d3b;
+  --color-ink: #eef1f5;
+  --color-muted: #9aa3b2;
+  --color-accent: #0a7480;
+  --color-accent-strong: #0b8591;
+  --color-accent-ink: #6fd6cf;
+  --color-surface: #141b27;
+  --color-surface-2: #18202d;
+  --color-hover: #1c2532;
+  --color-tint: #12302e;
+  --color-tint-strong: #1a3f3c;
+  --color-tint-line: #2c6b66;
+  --color-line-soft: #1c2533;
+  --color-control: #66758a;
+  --color-label: #c2c8d2;
+  --color-danger: #efb0aa;
+  --color-danger-line: #4d2a27;
+  --color-warn: #e8c886;
+  --color-good: #9fd8c3;
+  --color-info: #adc8e8;
+  --color-info-soft: #172334;
+  --color-warn-soft: #2a2313;
+  --color-good-soft: #142821;
+  --color-danger-soft: #2c1a19;
+  --color-danger-fill: #c4473d;
+  --color-danger-fill-strong: #d65a50;
+  --color-side: #0f1c2b;
+  --color-side-line: #1f2b3a;
+  --color-side-ink: #ffffff;
+  --color-side-text: #c9d6e2;
+  --color-side-sub: #9cc3c7;
+  --color-side-hover: rgb(255 255 255 / 0.07);
+  --color-side-current: #0a6a74;
+  --color-side-current-ink: #ffffff;
+  --color-bar: #111926;
+  --shadow-card: 0 2px 10px rgb(0 0 0 / 0.35);
+  --shadow-lift: 0 6px 16px -8px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 12px 28px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+/* High contrast (the contrast switch in the top bar): black, white lines, yellow accent. Wins over both themes. */
+:root[data-contrast='high'] {
+  color-scheme: dark;
+  --color-page: #000000;
+  --color-line: #ffffff;
+  --color-ink: #ffffff;
+  --color-muted: #f0f0f0;
+  --color-accent: #ffe14d;
+  --color-accent-strong: #ffffff;
+  --color-accent-ink: #ffe14d;
+  --color-on-accent: #000000;
+  --color-surface: #000000;
+  --color-surface-2: #0a0a0a;
+  --color-hover: #1a1a1a;
+  --color-tint: #1a1a1a;
+  --color-tint-strong: #262626;
+  --color-tint-line: #ffe14d;
+  --color-line-soft: #9a9a9a;
+  --color-control: #ffffff;
+  --color-label: #ffffff;
+  --color-danger: #ff9b9b;
+  --color-danger-line: #ff9b9b;
+  --color-warn: #ffe14d;
+  --color-good: #7cffb2;
+  --color-info: #9cc8ff;
+  --color-info-soft: #000000;
+  --color-warn-soft: #000000;
+  --color-good-soft: #000000;
+  --color-danger-soft: #000000;
+  --color-danger-fill: #ff9b9b;
+  --color-danger-fill-strong: #ffffff;
+  --color-side: #000000;
+  --color-side-line: #ffffff;
+  --color-side-ink: #ffffff;
+  --color-side-text: #ffffff;
+  --color-side-sub: #ffffff;
+  --color-side-hover: #1a1a1a;
+  --color-side-current: #ffe14d;
+  --color-side-current-ink: #000000;
+  --color-bar: #000000;
+  --shadow-card: none;
+  --shadow-lift: none;
+  --shadow-pop: 0 0 0 2px #ffffff;
+}
+:root[data-contrast='high'] :focus-visible {
+  outline: 3px solid #ffe14d;
+  outline-offset: 2px;
+}
+:root[data-contrast='high'] a {
+  color: #ffe14d;
+}
+
+/* Text size (A- / A / A+ in the top bar, core/text-size.ts). Every text size is in rem, so all of it follows. */
+html {
+  -webkit-text-size-adjust: 100%;
+  font-size: 100%;
+}
+html[data-size='sm'] {
+  font-size: 87.5%;
+}
+html[data-size='lg'] {
+  font-size: 112.5%;
+}
+
+/* The whole interface grows with very large screens, so it stays readable on 4K. */
+@media (min-width: 120rem) {
+  html {
+    font-size: 106.25%;
+  }
+}
+@media (min-width: 160rem) {
+  html {
+    font-size: 131.25%;
+  }
+}
+@media (min-width: 240rem) {
+  html {
+    font-size: 187.5%;
+  }
+}
+
+body {
+  overflow-x: hidden;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* One focus ring for everything reached with the keyboard: the accent, soft. */
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+/* Thin scroll bars, in a neutral grey that shows on light and dark: the thumb is slim at rest and grows and brightens under the pointer. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(128 144 158 / 0.55) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    background: rgb(128 144 158 / 0.5);
+    background-clip: content-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    transition: background-color 0.2s;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(128 144 158 / 0.9);
+    background-clip: content-box;
+    border-width: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background: var(--color-accent);
+    background-clip: content-box;
+    border-width: 2px;
+  }
+}
+
+/* Dialogs: a white card that pops in over a dimmed, slightly blurred page. */
+dialog {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+dialog[open] {
+  animation: pop-in 0.22s var(--ease-out);
+}
+dialog::backdrop {
+  background: rgb(11 17 28 / 0.55);
+  backdrop-filter: blur(2px);
+  animation: fade-in 0.2s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+@layer components {
+  /* A white card on the page. */
+  .panel {
+    @apply min-w-0 rounded-[14px] border border-line bg-surface p-5 shadow-[var(--shadow-card)] transition-[box-shadow,border-color] duration-200;
+  }
+
+  /* A screen's title block: the name, and a line under it saying what the screen is for. */
+  .page-title {
+    @apply font-display text-[1.875rem] leading-tight font-bold tracking-[-0.015em] text-ink;
+  }
+
+  .page-sub {
+    @apply text-[0.9375rem] text-muted;
+  }
+
+  /* A card heading inside a panel. */
+  .panel-title {
+    @apply text-[1.0625rem] font-semibold tracking-[-0.005em] text-ink;
+  }
+
+  .btn-sm {
+    @apply inline-flex h-9 max-w-full cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-control/70 bg-surface px-3 text-[0.8125rem] font-semibold text-ellipsis whitespace-nowrap text-ink transition-[background-color,border-color,color,transform] duration-150 hover:border-muted/60 hover:bg-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-surface disabled:active:scale-100;
+  }
+
+  .btn-primary {
+    @apply inline-flex h-10 max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[10px] border border-accent bg-accent px-4 text-sm font-bold text-ellipsis whitespace-nowrap text-on-accent transition-[background-color,border-color,transform,box-shadow] duration-150 hover:border-accent-strong hover:bg-accent-strong active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 disabled:saturate-50 disabled:active:scale-100;
+  }
+
+  /* Deletes or revokes: filled red, in the theme's danger fill. */
+  .btn-danger {
+    @apply inline-flex h-10 max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg border border-danger-fill bg-danger-fill px-4 text-sm font-semibold text-ellipsis whitespace-nowrap text-white transition-[background-color,transform] duration-150 hover:bg-danger-fill-strong active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0;
+  }
+
+  /* With .btn-sm: a small button that starts a delete or a revoke, outlined in the danger colour. */
+  .btn-sm-danger {
+    @apply border-danger-line text-danger-fill hover:border-danger-fill/50 hover:bg-danger-soft;
+  }
+
+  /* With .btn-sm: a small button that switches something on, outlined in the success colour (its pair is .btn-sm-danger). */
+  .btn-sm-good {
+    @apply border-good/40 text-good hover:border-good/70 hover:bg-good-soft;
+  }
+
+  /* Buttons that float over the map. */
+  .map-btn {
+    @apply flex h-10 w-10 cursor-pointer items-center justify-center rounded-[10px] border border-line bg-surface text-ink shadow-[var(--shadow-lift)] transition-colors hover:bg-hover;
+  }
+
+  .map-tool {
+    @apply flex h-10 w-10 cursor-pointer items-center justify-center border-b border-line-soft bg-surface text-ink transition-colors last:border-b-0 hover:bg-hover disabled:cursor-not-allowed disabled:text-muted disabled:opacity-55 disabled:hover:bg-surface;
+  }
+
+  .map-tool-on {
+    @apply bg-accent text-on-accent hover:bg-accent-strong;
+  }
+
+  .text-input {
+    @apply h-11 min-w-0 rounded-lg border border-control bg-surface px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-muted hover:border-muted/70 focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_22%,transparent)] focus:outline-none disabled:cursor-not-allowed disabled:border-line disabled:bg-hover disabled:text-muted disabled:opacity-70 read-only:cursor-default read-only:border-line read-only:bg-hover read-only:text-muted;
+  }
+
+  .is-invalid {
+    @apply !border-danger-fill;
+  }
+}
+
+/*
+ * Tables, every screen: small uppercase grey column names on a white head, quiet row lines, and the row under the
+ * pointer lit. These sit outside the layers on purpose, so they win over the older per-table head colours.
+ */
+thead tr {
+  background: var(--color-surface-2);
+}
+thead th {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+:lang(hi) thead th {
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+tbody tr + tr > td,
+tbody tr + tr > th {
+  border-top-color: var(--color-line-soft);
+}
+tbody tr {
+  transition: background-color 0.15s;
+}
+tbody tr:hover > td,
+tbody tr:hover > th {
+  background-color: color-mix(in srgb, var(--color-accent) 7%, transparent);
+}
+/* As on the design boards: a teal bar on the left of the row under the pointer, rows fading in, a tinted head. */
+tbody tr:hover > :first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+tbody tr {
+  animation: fade-in 0.3s ease-out both;
+}
+tbody tr:nth-child(2) {
+  animation-delay: 0.02s;
+}
+tbody tr:nth-child(3) {
+  animation-delay: 0.04s;
+}
+tbody tr:nth-child(4) {
+  animation-delay: 0.06s;
+}
+tbody tr:nth-child(5) {
+  animation-delay: 0.08s;
+}
+tbody tr:nth-child(n + 6) {
+  animation-delay: 0.1s;
+}
+thead tr {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-accent) 10%, transparent),
+    color-mix(in srgb, var(--color-accent) 4%, transparent)
+  );
+}
+/* A list that is still loading: grey bars that shimmer (the board's skeleton rows). */
+.skeleton {
+  display: block;
+  height: 1.1rem;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--color-line) 0%,
+    var(--color-surface-2) 50%,
+    var(--color-line) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/*
+ * The teal banner heading every screen (shared/components/page-head.ts): title and line in white, a soft light in the
+ * corner, and the screen's buttons white with teal text. Deep teal in dark, black with a white line in high contrast.
+ */
+.page-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.875rem 1.25rem;
+  padding: 1.375rem 1.5rem;
+  overflow: hidden;
+  border: 1px solid #0a6169;
+  border-radius: 18px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0f7a83 0%, #0c6d76 55%, #0a6169 100%);
+}
+.page-hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -70%;
+  right: -30%;
+  width: 85%;
+  height: 170%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0) 65%);
+  pointer-events: none;
+}
+.page-hero .page-title {
+  color: #ffffff;
+  font-size: clamp(1.5rem, 1.2rem + 0.9vw, 1.875rem);
+}
+.page-hero .page-sub {
+  color: rgb(240 250 249 / 0.92);
+  font-size: 0.875rem;
+}
+.page-hero :is(.btn-primary, .btn-sm) {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #0a5f68;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
+.page-hero :is(.btn-primary, .btn-sm):hover:not(:disabled) {
+  border-color: #e8f6f5;
+  background: #e8f6f5;
+}
+.page-hero :focus-visible {
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.7);
+}
+:root[data-theme='dark'] .page-hero {
+  border-color: #1e3a44;
+  background: linear-gradient(135deg, #102434 0%, #0d2a33 55%, #0c3a3f 100%);
+}
+:root[data-theme='dark'] .page-hero::before {
+  background: radial-gradient(circle, rgb(60 196 188 / 0.16) 0%, rgb(60 196 188 / 0) 65%);
+}
+:root[data-contrast='high'] .page-hero {
+  border: 2px solid #ffffff;
+  background: #000000;
+}
+:root[data-contrast='high'] .page-hero::before {
+  display: none;
+}
+:root[data-contrast='high'] .page-hero :is(.btn-primary, .btn-sm) {
+  border-color: #ffe14d;
+  background: #ffe14d;
+  color: #000000;
+}
+
+/* Cards get a faint teal wash at the top (light theme only). */
+:root:not([data-theme='dark']):not([data-contrast='high']) .panel {
+  background-image: linear-gradient(180deg, rgb(15 122 131 / 0.035), rgb(15 122 131 / 0) 140px);
+}
+:root[data-contrast='high'] .panel {
+  border-width: 2px;
+}
+
+/* Every screen comes in with a short rise; the panels and cards of a screen follow one after another. */
+.page-enter > * {
+  animation: fade-up 0.4s var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* A control that cannot be used must look like it, in both themes (also checkboxes and radios). */
+input[type='checkbox']:disabled,
+input[type='radio']:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ---------------------------------------------------------------------------
+   Global dropdown (<select>). Every select in the project gets this look. Its list is the searchable one below
+   (shared/searchable-select.ts); the closed select uses customizable selects (Chrome/Edge 135+), other browsers keep the native look.
+   --------------------------------------------------------------------------- */
+:root {
+  --select-accent: var(--color-accent-ink);
+  --select-border: var(--color-control);
+  --select-text: var(--color-ink);
+  --select-radius: 8px;
+}
+
+@supports (appearance: base-select) {
+  select {
+    appearance: base-select;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 0.9375rem;
+    color: var(--select-text);
+    background: var(--color-surface);
+    border: 1px solid var(--select-border);
+    border-radius: var(--select-radius);
+    cursor: pointer;
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+
+  select:disabled {
+    cursor: not-allowed;
+    color: var(--color-muted);
+    background: var(--color-hover);
+    border-color: var(--color-line);
+    opacity: 0.7;
+  }
+
+  select:hover:not(:disabled) {
+    border-color: var(--color-muted);
+  }
+
+  select:focus,
+  select[aria-expanded='true'] {
+    border-color: var(--select-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  select::picker-icon {
+    content: '';
+    width: 10px;
+    height: 10px;
+    margin-right: 2px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-3px) rotate(45deg);
+    transition: transform 0.2s;
+  }
+
+  select[aria-expanded='true']::picker-icon {
+    transform: translateY(2px) rotate(-135deg);
+  }
+}
+
+/* The role and place selects in the top bar (layout/switch-access.ts): compact. */
+select.header-select {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border-color: var(--color-line);
+  border-radius: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A compact select on the teal banner (the dashboard's filters). */
+select.hero-select {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-color: transparent;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+/* The closed several-choice dropdown (shared/components/check-list.ts): looks like a closed select in every browser. */
+.select-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--select-text);
+  background: var(--color-surface);
+  border: 1px solid var(--select-border);
+  border-radius: var(--select-radius);
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.select-trigger::after {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.2s;
+}
+
+.select-trigger:hover {
+  border-color: var(--color-muted);
+}
+
+.select-trigger:focus-visible,
+.select-trigger[aria-expanded='true'] {
+  outline: none;
+  border-color: var(--select-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.select-trigger[aria-expanded='true']::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+/* A popover list stays hidden until it is opened (its display would otherwise win over the browser's). */
+.select-search[popover]:not(:popover-open) {
+  display: none;
+}
+
+/* The searchable list every select opens (shared/searchable-select.ts). */
+.select-search {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  animation: drop-in 0.16s var(--ease-out);
+}
+
+.select-search-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  outline: none;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-control);
+  border-radius: 10px;
+}
+
+.select-search ul {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.select-search li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  font-size: 0.9375rem;
+  color: var(--color-ink);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.select-search li.active {
+  background: var(--color-tint);
+}
+
+.select-search li[aria-selected='true'] {
+  font-weight: 600;
+  color: var(--color-accent-ink);
+}
+
+.select-search li[aria-selected='true']::after {
+  content: '✓';
+}
+
+.select-search li[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.select-search .select-search-empty {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  select,
+  select::picker-icon,
+  .select-trigger,
+  .select-trigger::after {
+    transition: none;
+  }
+}
+
+/* The sign-in and change-password cards turn over: one half of the turn out, one half in (see core/card-flip.ts).
+   The card's own entrance animation is off after a turn, or it would play again on top of it. */
+html.card-turned .card,
+html.card-turned .card > * {
+  animation: none !important;
+}
+
+/* Every other navigation still makes a view transition (Angular starts one for each), but with nothing animated. */
+html:not(.card-turned)::view-transition-group(*),
+html:not(.card-turned)::view-transition-old(*),
+html:not(.card-turned)::view-transition-new(*) {
+  animation: none;
+}
+
+::view-transition-group(auth-card) {
+  animation-duration: 0.5s;
+  animation-timing-function: ease-in-out;
+}
+
+::view-transition-old(auth-card),
+::view-transition-new(auth-card) {
+  mix-blend-mode: normal;
+  backface-visibility: hidden;
+}
+
+::view-transition-old(auth-card) {
+  animation: 0.25s ease-in both card-turn-out;
+}
+
+::view-transition-new(auth-card) {
+  animation: 0.25s ease-out 0.25s both card-turn-in;
+}
+
+@keyframes card-turn-out {
+  to {
+    transform: perspective(1400px) rotateY(90deg);
+  }
+}
+
+@keyframes card-turn-in {
+  from {
+    transform: perspective(1400px) rotateY(-90deg);
+  }
+}
+
+/* A progress bar: a soft track and an accent fill that grows in. */
+.meter {
+  display: block;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-hover);
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation: grow-x 0.9s var(--ease-out) backwards;
+  transition: width 0.5s var(--ease-out);
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A small spinning ring beside "Loading…". */
+.loader {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-line);
+  border-top-color: var(--color-accent);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A person's initials in a round badge (lists of people). */
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--color-tint-strong);
+  color: var(--color-accent-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+.avatar[data-initials]::before {
+  content: attr(data-initials);
+}
+
+/* A small status tag: soft fill, its own colour as text and border, an optional dot (<i>) before the words. */
+.tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tag i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tag-ok {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  border-color: color-mix(in srgb, var(--color-good) 25%, transparent);
+}
+.tag-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  border-color: color-mix(in srgb, var(--color-warn) 25%, transparent);
+}
+.tag-err {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  border-color: var(--color-danger-line);
+}
+.tag-info {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+  border-color: color-mix(in srgb, var(--color-info) 22%, transparent);
+}
+.tag-brand {
+  background: var(--color-tint);
+  color: var(--color-accent-ink);
+  border-color: var(--color-tint-strong);
+}
+
+/* A message about the whole panel or form: soft fill, border, an icon at the left. */
+.notice {
+  position: relative;
+  padding: 0.75rem 0.875rem 0.75rem 2.5rem;
+  border: 1px solid;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+  animation: fade-up 0.25s var(--ease-out);
+}
+.notice::before {
+  content: '';
+  position: absolute;
+  left: 0.875rem;
+  top: 0.85rem;
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  -webkit-mask: var(--icon-alert) center / contain no-repeat;
+  mask: var(--icon-alert) center / contain no-repeat;
+}
+.notice-error {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-line);
+  color: var(--color-danger);
+}
+
+/* A message under one box: small, in the danger colour, with the same icon. */
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-danger);
+}
+.field-error::before {
+  content: '';
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.15rem;
+  background: currentColor;
+  -webkit-mask: var(--icon-alert) center / contain no-repeat;
+  mask: var(--icon-alert) center / contain no-repeat;
+}
+
+:root {
+  --icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2zm0-4h-2V7h2z'/%3E%3C/svg%3E");
+}
+
+/* Every search box: a magnifier at the left, drawn by the stylesheet so no template needs it. */
+input[type='search'].text-input {
+  padding-left: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 0.85rem center;
+  background-size: 1.05rem;
+}
+
+/* Tabs: a segmented box (.tabs) of pill buttons (.tab); the open one filled teal, a count as a small pill (.tab-n). */
+.tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+}
+.tab {
+  position: relative;
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  border-radius: 9px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-label);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.18s;
+}
+.tab:hover {
+  color: var(--color-ink);
+  background: var(--color-hover);
+}
+.tab:active {
+  transform: scale(0.97);
+}
+.tab[aria-selected='true'],
+.tab[aria-current='page'] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  box-shadow: 0 2px 6px rgb(10 106 116 / 0.3);
+}
+.tab-n {
+  display: inline-flex;
+  min-width: 1.375rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--color-hover);
+  color: var(--color-label);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.tab[aria-selected='true'] .tab-n,
+.tab[aria-current='page'] .tab-n {
+  background: rgb(255 255 255 / 0.22);
+  color: var(--color-on-accent);
+}
+
+/* Dialogs lift off the page; long ones scroll inside. */
+dialog {
+  max-height: calc(100dvh - 2rem);
+  box-shadow: var(--shadow-pop);
+}
+
+/* Row actions in a table: compact buttons, as in a data grid. */
+tbody .btn-sm {
+  height: 2rem;
+  padding: 0 0.65rem;
+}
+
+/* The menu of a row's "more actions" button (shared/components/row-menu.ts). */
+.row-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 11rem;
+  padding: 0.375rem;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-pop);
+}
+.row-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  animation: drop-in 0.14s var(--ease-out);
+}
+.menu-item {
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.75rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--color-hover);
+  box-shadow: none;
+}
+.menu-item-danger {
+  color: var(--color-danger-fill);
+}
+.menu-item-danger:hover,
+.menu-item-danger:focus-visible {
+  background: var(--color-danger-soft);
+}
+.notice-ok {
+  background: var(--color-good-soft);
+  border-color: color-mix(in srgb, var(--color-good) 25%, transparent);
+  color: var(--color-good);
+}
+.notice-ok::before {
+  -webkit-mask-image: var(--icon-ok);
+  mask-image: var(--icon-ok);
+}
+.notice-warn {
+  background: var(--color-warn-soft);
+  border-color: color-mix(in srgb, var(--color-warn) 25%, transparent);
+  color: var(--color-warn);
+}
+:root {
+  --icon-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-4.1-4.1 1.4-1.4 2.7 2.7 5.6-5.6 1.4 1.4z'/%3E%3C/svg%3E");
+}
+
+/* App shell motion (from the layout board): the top line, the header coming down, the logo's bob, the menu's active item and the sub-menu links. */
+@keyframes top-line {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes header-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes logo-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes nav-current {
+  0% {
+    opacity: 0.35;
+    transform: translateX(-8px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+}
+@keyframes sub-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+.top-line {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 90;
+  pointer-events: none;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #0a8794, #3cc4bc, #0a8794);
+  animation: top-line 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+}
+:root[data-contrast='high'] .top-line {
+  background: #ffe14d;
+}
+.shell-header {
+  animation: header-in 0.4s var(--ease-out) backwards;
+}
+.logo-bob {
+  animation: logo-bob 3s ease-in-out infinite;
+  transition: transform 0.25s;
+}
+.logo-bob:hover {
+  transform: rotate(-8deg) scale(1.08);
+}
+#main-nav a[aria-current='page']:not(.sub-link) {
+  animation: nav-current 0.5s var(--ease-out) 0.1s backwards;
+}
+#main-nav .sub-link[aria-current='page'] {
+  animation: sub-in 0.4s var(--ease-out) 0.12s backwards;
+}
+/* Sub-menu links fade and drop in one after another when their group opens. */
+.sub-link {
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s var(--ease-out),
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+[inert] > * > .sub-link {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition-duration: 0.18s;
+}
+:not([inert]) > * > .sub-link:nth-child(1) {
+  transition-delay: 0.06s, 0.06s, 0s, 0s;
+}
+:not([inert]) > * > .sub-link:nth-child(2) {
+  transition-delay: 0.11s, 0.11s, 0s, 0s;
+}
+:not([inert]) > * > .sub-link:nth-child(3) {
+  transition-delay: 0.16s, 0.16s, 0s, 0s;
+}
+:not([inert]) > * > .sub-link:nth-child(n + 4) {
+  transition-delay: 0.21s, 0.21s, 0s, 0s;
+}
+:not([inert]) > * > .sub-link:hover {
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-line {
+    display: none;
+  }
+  .logo-bob {
+    animation: none;
+  }
+}
+
+/* A dialog opened as a side drawer (add class "drawer"): slides in from the right, as on the canvas boards. */
+dialog.drawer {
+  margin: 0 0 0 auto;
+  width: min(560px, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-left: 1px solid var(--color-line);
+  border-radius: 0;
+  box-shadow: -18px 0 40px rgb(5 10 18 / 0.22);
+}
+dialog.drawer[open] {
+  animation: drawer-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes drawer-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.drawer[open] {
+    animation: none;
+  }
+}

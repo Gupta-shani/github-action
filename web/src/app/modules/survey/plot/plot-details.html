@@ -1,0 +1,307 @@
+<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+  <div class="flex min-w-0 flex-col gap-4">
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3.5 py-2 text-[0.8125rem] font-semibold"
+      [class]="latest() ? 'bg-tint text-accent-ink' : 'bg-warn-soft text-warn'"
+      role="status"
+    >
+      @if (latest()) {
+        <span>{{ t('Latest details of this plot') }}</span>
+      } @else {
+        <span
+          >{{ t('Plot as it was on {0}', (entry()!.at | date: 'dd/MM/yyyy, HH:mm') ?? '') }} ·
+          {{ t.any(eventLabel[entry()!.event] ?? entry()!.event) }}</span
+        >
+        <button
+          type="button"
+          class="ml-auto cursor-pointer font-semibold underline hover:no-underline"
+          (click)="select(0)"
+        >
+          {{ t('Back to latest') }}
+        </button>
+      }
+    </div>
+
+    <section class="panel !p-0" [attr.aria-label]="t('Details')">
+      <h2 class="border-b border-line bg-surface-2 px-4 py-2.5 text-sm font-semibold">
+        {{ t('Details') }}
+      </h2>
+
+      <div class="border-b border-line-soft pb-2">
+        <h3
+          class="px-4 pt-2.5 pb-1 text-[0.6875rem] font-semibold tracking-wider text-accent-ink uppercase"
+        >
+          {{ t('Plot information') }}
+        </h3>
+        <dl class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] text-[0.8125rem]">
+          @for (entry of values(); track entry.name) {
+            <div class="flex min-w-0 items-baseline gap-2 px-4 py-1.5">
+              <dt class="w-32 shrink-0 text-muted break-words">{{ entry.label }}</dt>
+              <dd class="min-w-0 font-medium break-words">{{ entry.value }}</dd>
+            </div>
+          } @empty {
+            <p class="px-4 py-3 text-muted">{{ t('No values.') }}</p>
+          }
+        </dl>
+        @if (!latest()) {
+          <p class="px-4 pt-1 text-xs text-muted">
+            {{ t('Plot values shown are the current ones.') }}
+          </p>
+        }
+      </div>
+
+      @if (reviewMode() && decision(); as d) {
+        <div class="border-b border-line-soft pb-2">
+          <h3
+            class="px-4 pt-2.5 pb-1 text-[0.6875rem] font-semibold tracking-wider text-accent-ink uppercase"
+          >
+            {{ t('Review result') }}
+          </h3>
+          <dl class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] text-[0.8125rem]">
+            <div class="flex items-baseline gap-2 px-4 py-1.5">
+              <dt class="w-32 shrink-0 text-muted">{{ t('Decision') }}</dt>
+              <dd class="font-medium">{{ t.any(eventLabel[d.event] ?? d.event) }}</dd>
+            </div>
+            <div class="flex items-baseline gap-2 px-4 py-1.5">
+              <dt class="w-32 shrink-0 text-muted">{{ t('Done by') }}</dt>
+              <dd class="font-medium">{{ d.who ?? '–' }}</dd>
+            </div>
+            <div class="flex items-baseline gap-2 px-4 py-1.5">
+              <dt class="w-32 shrink-0 text-muted">{{ t('When') }}</dt>
+              <dd class="font-medium tabular-nums">{{ d.at | date: 'dd/MM/yyyy, HH:mm:ss' }}</dd>
+            </div>
+            @if (d.channel) {
+              <div class="flex items-baseline gap-2 px-4 py-1.5">
+                <dt class="w-32 shrink-0 text-muted">{{ t('Sent from') }}</dt>
+                <dd class="font-medium">{{ t.any(channelLabel[d.channel]) }}</dd>
+              </div>
+            }
+            @if (d.reason) {
+              <div class="flex items-baseline gap-2 px-4 py-1.5">
+                <dt class="w-32 shrink-0 text-muted">{{ t('Reason') }}</dt>
+                <dd class="font-medium break-words">{{ d.reason }}</dd>
+              </div>
+            }
+          </dl>
+        </div>
+      }
+
+      @if (survey()?.flags?.length) {
+        <div class="flex flex-wrap gap-1.5 border-b border-line-soft px-4 py-2.5 text-xs">
+          @for (flag of survey()!.flags; track flag) {
+            <span class="rounded-md bg-warn-soft px-2 py-1 font-medium text-warn">{{
+              t.any(flagLabel[flag] ?? flag)
+            }}</span>
+          }
+        </div>
+      }
+
+      <div class="pb-3">
+        <h3
+          class="px-4 pt-2.5 pb-1 text-[0.6875rem] font-semibold tracking-wider text-accent-ink uppercase"
+        >
+          {{ t('Photos') }}
+        </h3>
+        @if (photos().length) {
+          <ul class="flex gap-3 overflow-x-auto px-4 py-1">
+            @for (photo of photos(); track photo.id) {
+              <li
+                #thumb
+                class="flex w-24 shrink-0 flex-col gap-1 text-xs text-muted"
+                [attr.data-photo]="photo.id"
+              >
+                <button
+                  type="button"
+                  class="cursor-pointer"
+                  [attr.aria-label]="t('Photo: {0}', photo.fieldKey)"
+                  (click)="openPhoto(photo)"
+                >
+                  @if (photoUrls()[photo.id]; as url) {
+                    <img
+                      [src]="url"
+                      alt=""
+                      class="size-24 rounded-lg border border-line object-cover"
+                    />
+                  } @else {
+                    <div class="size-24 rounded-lg border border-line bg-surface-2"></div>
+                  }
+                </button>
+                <span>{{ t('Survey #{0}', photo.submissionId) }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="px-4 py-2 text-[0.8125rem] text-muted">{{ t('No photos.') }}</p>
+        }
+      </div>
+    </section>
+  </div>
+
+  <section class="panel !p-0 min-w-0" [attr.aria-label]="t('History')">
+    <h2 class="border-b border-line bg-surface-2 px-4 py-2.5 text-sm font-semibold">
+      {{ t('History') }}
+      <span class="block text-xs font-normal text-muted">{{
+        t('Click a row to see the plot at that time.')
+      }}</span>
+    </h2>
+    <ol class="flex flex-col">
+      @for (item of rows(); track $index) {
+        @let row = item.entry;
+        <li>
+          <button
+            type="button"
+            class="flex w-full cursor-pointer flex-col gap-0.5 border-b border-l-[3px] border-line-soft px-3.5 py-2 text-left text-[0.8125rem] hover:bg-hover"
+            [class]="selected() === $index ? 'border-l-accent bg-tint' : 'border-l-transparent'"
+            [attr.aria-pressed]="selected() === $index"
+            (click)="select($index)"
+          >
+            <span class="flex justify-between gap-2">
+              <span class="font-semibold"
+                >{{ t.any(eventLabel[row.event] ?? row.event) }}
+                @if ($index === 0) {
+                  · {{ t('latest') }}
+                }
+              </span>
+              <span class="text-xs text-muted tabular-nums">{{ row.at | date: 'HH:mm' }}</span>
+            </span>
+            <span class="text-xs text-muted tabular-nums"
+              >{{ row.at | date: 'dd/MM/yyyy' }} · {{ row.who ?? '' }}
+              @if (row.channel) {
+                · {{ t.any(channelLabel[row.channel]) }}
+              }
+            </span>
+            @if (item.photos || item.changed || item.shape || item.flags.length) {
+              <span class="mt-0.5 flex flex-wrap gap-1 text-[0.6875rem]">
+                @if (item.photos) {
+                  <span class="rounded-md bg-surface-2 px-1.5 py-0.5">{{
+                    item.photos === 1 ? t('1 photo') : t('{0} photos', item.photos)
+                  }}</span>
+                }
+                @if (item.changed) {
+                  <span class="rounded-md bg-surface-2 px-1.5 py-0.5"
+                    >{{ t('Fields changed') }}: {{ item.changed }}</span
+                  >
+                }
+                @if (item.shape) {
+                  <span class="rounded-md bg-surface-2 px-1.5 py-0.5">{{
+                    t('Shape changed')
+                  }}</span>
+                }
+                @for (flag of item.flags; track flag) {
+                  <span class="rounded-md bg-warn-soft px-1.5 py-0.5 text-warn">{{
+                    t.any(flagLabel[flag] ?? flag)
+                  }}</span>
+                }
+              </span>
+            }
+            @if (item.decision; as d) {
+              <span class="text-xs font-medium text-accent-ink"
+                >{{ t.any(eventLabel[d.event] ?? d.event) }} · {{ d.who ?? '' }}</span
+              >
+              @if (d.reason) {
+                <span class="text-xs break-words">{{ d.reason }}</span>
+              }
+            }
+          </button>
+        </li>
+      } @empty {
+        <li class="px-4 py-6 text-center text-[0.8125rem] text-muted">
+          {{ t('This plot has not been surveyed yet.') }}
+        </li>
+      }
+    </ol>
+  </section>
+</div>
+
+<dialog
+  #mapDialog
+  class="m-auto w-[min(640px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="plot-map-title"
+  (close)="mapOpen.set(false)"
+>
+  <app-dialog-close />
+  <div class="flex flex-col gap-3">
+    <h2 id="plot-map-title" class="font-display text-lg font-semibold">
+      {{ t('Plot {0}', plot().plotNo ?? '#' + plot().featureId) }}
+    </h2>
+    @if (mapOpen() && (survey() || surveyId() === null || surveyFailed())) {
+      <app-plot-map
+        [shape]="survey()?.newGeometry ?? survey()?.plotGeometry ?? null"
+        [point]="survey()?.mapLocation ?? plot().center"
+      />
+    }
+    <div class="flex justify-end">
+      <a
+        class="btn-sm"
+        routerLink="/map"
+        [queryParams]="{ layer: plot().layerId, feature: plot().featureId }"
+        >{{ t('Open full map') }}</a
+      >
+    </div>
+  </div>
+</dialog>
+
+<dialog
+  #photoDialog
+  class="m-auto max-h-[calc(100dvh-32px)] w-[min(900px,calc(100vw-32px))] overflow-hidden rounded-[14px] border border-line p-5"
+  aria-labelledby="plot-photo-title"
+  (close)="bigPhoto.set(null)"
+>
+  <app-dialog-close />
+  @if (bigPhoto(); as photo) {
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-3 pr-10 text-sm">
+        <h2 id="plot-photo-title" class="font-semibold">
+          {{ t('Survey #{0}', photo.submissionId) }} ·
+          {{ photo.takenAt | date: 'dd/MM/yyyy, HH:mm' }}
+          @if (photos().length > 1) {
+            · {{ photoIndex() + 1 }} / {{ photos().length }}
+          }
+        </h2>
+        @if (photoUrls()[photo.id]; as url) {
+          <a
+            class="font-medium text-accent-ink underline"
+            [href]="url"
+            target="_blank"
+            rel="noopener"
+            >{{ t('Download') }}</a
+          >
+        }
+      </div>
+      <div class="flex items-center gap-2">
+        @if (photos().length > 1) {
+          <button
+            type="button"
+            class="btn-sm size-10 shrink-0 !p-0 text-lg"
+            [attr.aria-label]="t('Previous')"
+            (click)="step(-1)"
+          >
+            ‹
+          </button>
+        }
+        <div
+          class="flex h-[min(68dvh,720px)] min-w-0 flex-1 items-center justify-center rounded-lg border border-line bg-surface-2 p-1"
+        >
+          @if (photoUrls()[photo.id]; as url) {
+            <img [src]="url" alt="" class="max-h-full max-w-full rounded object-contain" />
+          }
+        </div>
+        @if (photos().length > 1) {
+          <button
+            type="button"
+            class="btn-sm size-10 shrink-0 !p-0 text-lg"
+            [attr.aria-label]="t('Next')"
+            (click)="step(1)"
+          >
+            ›
+          </button>
+        }
+      </div>
+      <div class="flex justify-end">
+        <button type="button" class="btn-sm" (click)="closePhoto()">
+          {{ t('Close') }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

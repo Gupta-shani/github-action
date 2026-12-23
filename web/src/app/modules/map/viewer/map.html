@@ -1,0 +1,822 @@
+<div #frame class="relative flex min-h-0 flex-1 bg-page text-ink">
+  <h1 class="sr-only">{{ t('Map') }}</h1>
+
+  <!-- Layers -->
+  @if (panelOpen()) {
+    <aside
+      class="flex w-[330px] max-w-[85vw] flex-none flex-col border-r border-line bg-surface max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-2xl"
+      [attr.aria-label]="t('Layers')"
+    >
+      <div class="flex items-center gap-2 border-b border-line px-4 py-3">
+        <h2 class="font-display flex-1 text-base font-semibold">{{ t('Layers') }}</h2>
+        <app-back-button [link]="true" />
+        <!-- On a narrow screen the list covers the map and its own toggle: it closes from here. -->
+        <button
+          type="button"
+          class="map-btn md:hidden"
+          [attr.aria-label]="t('Hide the layer list')"
+          [title]="t('Hide the layer list')"
+          (click)="togglePanel()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 border-b border-line px-4 py-2.5">
+        <div class="flex min-w-0 flex-col gap-1">
+          <label class="text-xs font-medium text-label" for="map-zone">{{ t('Zone') }}</label>
+          <select id="map-zone" (change)="chooseZone(+$any($event.target).value || null)">
+            <option value="" [selected]="zoneCd() === null">{{ t('All Zones') }}</option>
+            @for (zone of zones(); track zone.cd) {
+              <option [value]="zone.cd" [selected]="zone.cd === zoneCd()">{{ zone.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1">
+          <label class="text-xs font-medium text-label" for="map-scheme">{{ t('Scheme') }}</label>
+          <select id="map-scheme" (change)="chooseScheme(+$any($event.target).value || null)">
+            <option value="" [selected]="schemeCd() === null">{{ t('Choose…') }}</option>
+            @for (scheme of schemes(); track scheme.cd) {
+              <option [value]="scheme.cd" [selected]="scheme.cd === schemeCd()">
+                {{ scheme.name }}
+              </option>
+            }
+          </select>
+        </div>
+      </div>
+      @if (schemeViews().length > 0) {
+        <section class="border-b border-line px-4 py-2.5" [attr.aria-label]="t('Scheme')">
+          <div class="flex items-center gap-2">
+            <input
+              type="checkbox"
+              class="size-4 flex-none accent-accent"
+              id="map-scheme-shown"
+              [checked]="schemeVisible()"
+              (change)="setSchemeVisible($any($event.target).checked)"
+            />
+            <label
+              class="min-w-0 flex-1 cursor-pointer truncate"
+              for="map-scheme-shown"
+              [title]="schemeFiles()"
+            >
+              <span class="text-xs font-medium text-label">{{ t('Scheme') }}</span>
+              · {{ schemeFiles() }}
+            </label>
+          </div>
+        </section>
+      }
+      @if (villageViews().length > 0) {
+        <section class="border-b border-line px-4 py-2.5" [attr.aria-label]="t('Villages')">
+          <div class="flex items-center gap-2">
+            <span class="flex-1 text-xs font-medium text-label">{{ t('Villages') }}</span>
+            <button type="button" class="btn-sm" (click)="setAllVillages(true)">
+              {{ t('Show all') }}
+            </button>
+            <button type="button" class="btn-sm" (click)="setAllVillages(false)">
+              {{ t('Hide all') }}
+            </button>
+          </div>
+          <ul class="mt-1 max-h-48 overflow-y-auto text-[0.8125rem]">
+            @for (view of villageViews(); track view.layer.id) {
+              <li class="flex items-center gap-2 py-1">
+                <input
+                  type="checkbox"
+                  class="size-4 flex-none accent-accent"
+                  [id]="'village-' + view.layer.id"
+                  [checked]="view.visible"
+                  (change)="setVillageVisible(view, $any($event.target).checked)"
+                />
+                <label
+                  class="min-w-0 flex-1 cursor-pointer truncate"
+                  [for]="'village-' + view.layer.id"
+                  >{{ view.layer.datasetName }}</label
+                >
+                <button
+                  type="button"
+                  class="rounded-md px-2 py-0.5 text-xs font-medium text-accent-ink hover:bg-tint"
+                  [attr.aria-label]="t('Zoom to {0}', view.layer.datasetName)"
+                  (click)="zoomTo(view.layer.bbox)"
+                >
+                  {{ t('Zoom to') }}
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      <div class="border-b border-line px-4 py-2.5">
+        <form (submit)="$event.preventDefault(); searchAttributes()">
+          <label class="sr-only" for="layer-search">{{ t('Search file attributes') }}</label>
+          <input
+            id="layer-search"
+            type="search"
+            class="h-9 w-full rounded-lg border border-control px-2.5 text-[0.8125rem]"
+            [placeholder]="t('Search file attributes')"
+            (input)="onSearchInput($any($event.target).value)"
+          />
+        </form>
+        @if (searching()) {
+          <p class="pt-2 text-xs text-muted" role="status">{{ t('Searching…') }}</p>
+        } @else if (searchResults(); as found) {
+          <ul class="mt-2 max-h-56 overflow-y-auto text-[0.8125rem]">
+            @for (result of found; track result.layerId + '-' + result.featureId) {
+              <li>
+                <button
+                  type="button"
+                  class="w-full rounded-lg px-2 py-1.5 text-left hover:bg-tint"
+                  (click)="openResult(result)"
+                >
+                  <span class="block truncate font-semibold">{{ result.layerName }}</span>
+                  <span class="block truncate text-xs text-muted">{{ result.text }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="px-2 py-1.5 text-xs text-muted">{{ t('No match') }}</li>
+            }
+          </ul>
+        }
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto">
+        @if (loading()) {
+          <p class="px-4 py-6 text-sm text-muted" role="status">{{ t('Loading layers…') }}</p>
+        } @else if (views().length === 0) {
+          <div class="flex flex-col gap-2 px-4 py-6 text-sm text-muted">
+            <p>{{ t('There is no GIS layer you can see yet.') }}</p>
+            <a class="font-semibold text-accent-ink underline" routerLink="/files">{{
+              t('Upload a GIS file')
+            }}</a>
+          </div>
+        } @else if (schemeCd() === null) {
+          <p class="px-4 py-6 text-sm text-muted" role="status">
+            {{ t('Choose a zone and a scheme to load its files on the map.') }}
+          </p>
+        }
+        <!-- Layer list hidden for now; only the search stays. Uncomment to bring it back.
+        <ul class="flex flex-col">
+          @for (view of shownViews(); track view.layer.id) {
+            <li class="border-b border-line-soft px-3 py-2.5">
+              <div class="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  class="size-[18px] flex-none accent-accent"
+                  [id]="'layer-' + view.layer.id"
+                  [checked]="view.visible"
+                  (change)="setVisible(view.layer.id, $any($event.target).checked)"
+                />
+                <button
+                  type="button"
+                  class="flex-none rounded-md p-0.5 hover:bg-hover"
+                  [attr.aria-expanded]="legendOpen().includes(view.layer.id)"
+                  [attr.aria-label]="t('Legend of {0}', view.layer.name)"
+                  (click)="toggleLegend(view.layer.id)"
+                >
+                  <app-symbol-swatch
+                    [symbol]="view.layer.style.symbol"
+                    [geometry]="view.layer.geometryType"
+                  />
+                </button>
+                <label class="min-w-0 flex-1 cursor-pointer" [for]="'layer-' + view.layer.id">
+                  <span class="block truncate text-sm font-medium">{{ view.layer.name }}</span>
+                  <span class="block truncate text-xs text-muted">
+                    {{ t('{0} features', view.layer.featureCount.toLocaleString('en-IN')) }}
+                    @if (view.layer.name !== view.layer.datasetName) {
+                      · {{ view.layer.datasetName }}
+                    }
+                  </span>
+                </label>
+              </div>
+
+              @if (legendOpen().includes(view.layer.id)) {
+                @let key = legendOf(view);
+                <div
+                  class="mt-2 ml-7 flex flex-col gap-1 rounded-lg bg-surface-2 px-2.5 py-2 text-xs"
+                >
+                  @if (key.title) {
+                    <span class="font-semibold">{{ key.title }}</span>
+                  }
+                  @for (entry of key.entries; track $index) {
+                    <span class="flex items-center gap-2">
+                      <app-symbol-swatch
+                        [symbol]="entry.symbol"
+                        [geometry]="view.layer.geometryType"
+                      />
+                      {{ entry.label || view.layer.name }}
+                    </span>
+                  }
+                </div>
+              }
+
+              <div class="mt-1.5 ml-7 flex flex-wrap items-center gap-1 text-xs">
+                <button
+                  type="button"
+                  class="rounded-md px-2 py-1 font-medium text-accent-ink hover:bg-tint"
+                  (click)="zoomTo(view.layer.bbox)"
+                >
+                  {{ t('Zoom to') }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md px-2 py-1 font-medium text-accent-ink hover:bg-tint"
+                  (click)="openTable(view.layer.id)"
+                >
+                  {{ t('Table') }}
+                </button>
+                @if (view.layer.canStyle) {
+                  <a
+                    class="rounded-md px-2 py-1 font-medium text-accent-ink hover:bg-tint"
+                    routerLink="/styles"
+                    [queryParams]="{ layer: view.layer.id }"
+                    >{{ t('Style') }}</a
+                  >
+                }
+                <span class="flex-1"></span>
+                <button
+                  type="button"
+                  class="flex size-7 items-center justify-center rounded-md hover:bg-hover disabled:opacity-35"
+                  [disabled]="$first"
+                  [attr.aria-label]="t('Draw {0} above the layer over it', view.layer.name)"
+                  (click)="move(view.layer.id, 1)"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  class="flex size-7 items-center justify-center rounded-md hover:bg-hover disabled:opacity-35"
+                  [disabled]="$last"
+                  [attr.aria-label]="t('Draw {0} below the layer under it', view.layer.name)"
+                  (click)="move(view.layer.id, -1)"
+                >
+                  ▼
+                </button>
+              </div>
+              <div class="mt-1 ml-7 flex items-center gap-2 text-xs text-muted">
+                <label [for]="'opacity-' + view.layer.id">{{ t('Opacity') }}</label>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  class="h-1.5 flex-1 accent-accent"
+                  [id]="'opacity-' + view.layer.id"
+                  [value]="view.opacity"
+                  (input)="setOpacity(view.layer.id, +$any($event.target).value)"
+                />
+                <span class="w-9 text-right">{{ (view.opacity * 100).toFixed(0) }}%</span>
+              </div>
+            </li>
+          }
+        </ul>
+        -->
+      </div>
+      <!-- Survey colour key hidden for now. Uncomment to bring it back.
+      @if (surveyColours(); as colours) {
+        <p
+          class="flex flex-none flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-xs text-muted"
+          [attr.aria-label]="t('Surveyed plots')"
+        >
+          <span class="flex items-center gap-1.5">
+            <span
+              class="size-3 rounded-sm"
+              [style.background]="colours.approved"
+              aria-hidden="true"
+            ></span>
+            {{ t('Survey approved') }}
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span
+              class="size-3 rounded-sm"
+              [style.background]="colours.waiting"
+              aria-hidden="true"
+            ></span>
+            {{ t('Survey waiting for review') }}
+          </span>
+        </p>
+      }
+      -->
+      @if (orderChanged()) {
+        <div
+          class="flex items-center gap-2 border-t border-line bg-warn-soft px-4 py-2.5 text-xs text-warn"
+        >
+          <span class="flex-1">{{ t('The order is changed on your map only.') }}</span>
+          @if (canSaveOrder()) {
+            <button type="button" class="btn-primary" (click)="saveOrder()">
+              {{ t('Save for everyone') }}
+            </button>
+          }
+        </div>
+      }
+    </aside>
+  }
+
+  <!-- Map, tools and table -->
+  <div class="relative flex min-w-0 flex-1 flex-col">
+    <div class="relative min-h-0 flex-1">
+      <div class="absolute inset-0">
+        <div
+          #map
+          class="h-full w-full"
+          role="application"
+          [attr.aria-label]="t('Map. Click a feature to see its attributes.')"
+        ></div>
+      </div>
+
+      <div
+        class="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-90px)] flex-wrap items-start gap-2"
+      >
+        <button
+          type="button"
+          class="map-btn pointer-events-auto"
+          [attr.aria-expanded]="panelOpen()"
+          [attr.aria-label]="panelOpen() ? t('Hide the layer list') : t('Show the layer list')"
+          [title]="panelOpen() ? t('Hide the layer list') : t('Show the layer list')"
+          (click)="togglePanel()"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5" />
+          </svg>
+        </button>
+        <form
+          class="pointer-events-auto flex h-10 max-w-full items-center rounded-[10px] border border-line bg-surface shadow-sm"
+          (submit)="$event.preventDefault(); goTo(place)"
+        >
+          <label class="sr-only" for="goto">{{ t('Go to latitude, longitude') }}</label>
+          <input
+            #place
+            id="goto"
+            class="h-full w-52 min-w-0 rounded-l-[10px] px-3 text-[0.8125rem]"
+            [placeholder]="t('Go to: 26.8467, 80.9462')"
+          />
+          <button
+            type="submit"
+            class="h-full rounded-r-[10px] border-l border-line px-3 text-[0.8125rem] font-semibold hover:bg-hover"
+          >
+            {{ t('Go') }}
+          </button>
+        </form>
+        @if (measurement(); as measured) {
+          <div
+            class="pointer-events-auto flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-[0.8125rem] shadow-sm"
+            role="status"
+          >
+            <span class="font-semibold"
+              >{{ measured.mode === 'area' ? t('Area') : t('Distance') }}:</span
+            >
+            <span>{{ measureText() }}</span>
+            <button
+              type="button"
+              class="rounded-md px-2 py-1 font-medium text-accent-ink hover:bg-tint disabled:opacity-40"
+              [disabled]="measured.points.length === 0"
+              (click)="undoMeasure()"
+            >
+              {{ t('Undo point') }}
+            </button>
+            <button
+              type="button"
+              class="rounded-md px-2 py-1 font-medium text-accent-ink hover:bg-tint"
+              (click)="stopMeasure()"
+            >
+              {{ t('Finish') }}
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Tools -->
+      <!-- Ends at the map's bottom: when the attribute table makes the map short, the tool stack scrolls instead of covering the table. -->
+      <div
+        class="pointer-events-none absolute top-3 right-3 bottom-3 flex flex-col items-end gap-2 [&>*]:pointer-events-auto"
+      >
+        <button
+          type="button"
+          class="map-btn"
+          [attr.aria-expanded]="toolsOpen()"
+          [attr.aria-label]="toolsOpen() ? t('Hide map tools') : t('Show map tools')"
+          [title]="toolsOpen() ? t('Hide map tools') : t('Show map tools')"
+          (click)="toolsOpen.set(!toolsOpen())"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            @if (toolsOpen()) {
+              <path d="M6 15l6-6 6 6" />
+            } @else {
+              <path d="M6 9l6 6 6-6" />
+            }
+          </svg>
+        </button>
+        @if (toolsOpen()) {
+          <div
+            class="flex min-h-0 shrink flex-col overflow-x-hidden overflow-y-auto rounded-[10px] border border-line bg-surface shadow-sm"
+            role="group"
+            [attr.aria-label]="t('Map tools')"
+          >
+            <button
+              type="button"
+              class="map-tool"
+              [class.map-tool-on]="identifyOn()"
+              [attr.aria-pressed]="identifyOn()"
+              [attr.aria-label]="t('Select a feature')"
+              [title]="t('Select a feature')"
+              (click)="toggleIdentify()"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 3l14 7-6 2-2 6z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [attr.aria-label]="t('Zoom in')"
+              [title]="t('Zoom in')"
+              (click)="zoomBy(1)"
+            >
+              <span aria-hidden="true" class="text-xl leading-none">+</span>
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [attr.aria-label]="t('Zoom out')"
+              [title]="t('Zoom out')"
+              (click)="zoomBy(-1)"
+            >
+              <span aria-hidden="true" class="text-xl leading-none">−</span>
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [attr.aria-label]="t('Show all visible layers')"
+              [title]="t('Show all visible layers')"
+              (click)="zoomToAll()"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [attr.aria-label]="t('North up')"
+              [title]="t('North up')"
+              (click)="resetNorth()"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3l4 9H8zM12 21l-4-9h8z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="map-tool text-xs font-bold"
+              [class.map-tool-on]="threeD()"
+              [attr.aria-pressed]="threeD()"
+              [attr.aria-label]="
+                threeD() ? t('Switch to the flat 2D map') : t('Switch to the 3D view')
+              "
+              [title]="threeD() ? t('Switch to 2D') : t('Switch to 3D')"
+              (click)="toggle3D()"
+            >
+              {{ threeD() ? t('2D') : t('3D') }}
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [class.map-tool-on]="measurement()?.mode === 'distance'"
+              [attr.aria-pressed]="measurement()?.mode === 'distance'"
+              [attr.aria-label]="t('Measure a distance')"
+              [title]="t('Measure a distance')"
+              [disabled]="plotEdit() !== null"
+              (click)="measure('distance')"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [class.map-tool-on]="measurement()?.mode === 'area'"
+              [attr.aria-pressed]="measurement()?.mode === 'area'"
+              [attr.aria-label]="t('Measure an area')"
+              [title]="t('Measure an area')"
+              [disabled]="plotEdit() !== null"
+              (click)="measure('area')"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 6l9-2 7 6-3 10H7z" />
+              </svg>
+            </button>
+            @if (newPlotFiles().length > 0) {
+              <button
+                type="button"
+                class="map-tool"
+                [class.map-tool-on]="plotEdit()?.kind === 'NEW_PLOT'"
+                [attr.aria-pressed]="plotEdit()?.kind === 'NEW_PLOT'"
+                [attr.aria-label]="t('Add a new plot')"
+                [title]="t('Add a new plot')"
+                [disabled]="plotEdit() !== null"
+                (click)="addPlot()"
+              >
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 7l7-3 6 3v6M3 7v12l7-3 3 1.3M10 4v12M18 15v6M15 18h6" />
+                </svg>
+              </button>
+            }
+            <button
+              type="button"
+              class="map-tool"
+              [attr.aria-label]="t('Go to my location')"
+              [title]="t('Go to my location')"
+              (click)="locate()"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [attr.aria-label]="t('Save the map as an image')"
+              [title]="t('Save the map as an image')"
+              (click)="saveImage()"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 4v11M7 11l5 5 5-5M4 20h16" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="map-tool"
+              [attr.aria-pressed]="fullscreen()"
+              [attr.aria-label]="fullscreen() ? t('Leave full screen') : t('Full screen')"
+              [title]="fullscreen() ? t('Leave full screen') : t('Full screen')"
+              (click)="toggleFullscreen()"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
+              </svg>
+            </button>
+          </div>
+        }
+
+        <div class="relative" (keydown.escape)="basemapOpen.set(false)">
+          <button
+            type="button"
+            class="map-btn"
+            aria-haspopup="true"
+            [attr.aria-label]="t('Basemap')"
+            [title]="t('Basemap')"
+            [attr.aria-expanded]="basemapOpen()"
+            (click)="basemapOpen.set(!basemapOpen())"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />
+            </svg>
+          </button>
+          @if (basemapOpen()) {
+            <fieldset
+              class="absolute right-12 bottom-0 z-10 flex max-h-[70vh] w-60 flex-col gap-0.5 overflow-y-auto rounded-[12px] border border-line bg-surface p-2 text-[0.8125rem] shadow-[var(--shadow-pop)]"
+            >
+              <legend class="sr-only">{{ t('Basemap') }}</legend>
+              @for (item of pickableBasemaps(); track item.code) {
+                <label
+                  class="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-tint"
+                >
+                  <input
+                    type="radio"
+                    name="basemap"
+                    class="accent-accent"
+                    [checked]="basemap() === item.code"
+                    (change)="chooseBasemap(item.code)"
+                  />
+                  {{ item.name }}
+                </label>
+              }
+              <label
+                class="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-tint"
+              >
+                <input
+                  type="radio"
+                  name="basemap"
+                  class="accent-accent"
+                  [checked]="basemap() === null"
+                  (change)="chooseBasemap(null)"
+                />
+                {{ t('No basemap') }}
+              </label>
+            </fieldset>
+          }
+        </div>
+      </div>
+
+      <!-- Feature information, or the plot change open now -->
+      @if (plotEdit(); as start) {
+        <div
+          class="absolute top-28 bottom-12 left-3 flex w-[340px] max-w-[calc(100%-24px)] flex-col justify-start max-phablet:top-auto max-phablet:right-3 max-phablet:bottom-12 max-phablet:max-h-[55%] max-phablet:w-auto"
+        >
+          <app-plot-change
+            [start]="start"
+            [engine]="engine!"
+            [files]="newPlotFiles()"
+            [snapLayers]="snapLayers()"
+            (saved)="changeSaved($event)"
+            (closed)="plotEdit.set(null)"
+          />
+        </div>
+      } @else if (hits().length > 0) {
+        <div
+          class="absolute top-28 bottom-12 left-3 flex w-[340px] max-w-[calc(100%-24px)] flex-col justify-start max-phablet:top-auto max-phablet:right-3 max-phablet:bottom-12 max-phablet:max-h-[55%] max-phablet:w-auto"
+        >
+          <app-feature-panel
+            [detail]="detail()"
+            [loading]="detailLoading()"
+            [error]="detailError()"
+            [index]="hitIndex()"
+            [count]="hits().length"
+            [canChange]="canChangeDetail()"
+            [numbers]="numbersShown()"
+            (change)="startChange($event)"
+            (zoom)="zoomToDetail()"
+            (table)="openDetailTable()"
+            (step)="stepHit($event)"
+            (closed)="closeDetail()"
+          />
+        </div>
+      }
+
+      @if (error()) {
+        <p
+          class="absolute top-16 left-1/2 max-w-[80%] -translate-x-1/2 notice notice-error shadow"
+          role="alert"
+        >
+          {{ t.any(error()) }}
+        </p>
+      }
+      @if (notice()) {
+        <p
+          class="absolute bottom-12 left-1/2 max-w-[80%] -translate-x-1/2 rounded-[10px] bg-header px-4 py-2.5 text-sm text-white shadow"
+          role="status"
+        >
+          {{ t.any(notice()) }}
+        </p>
+      }
+    </div>
+
+    <!-- Coordinates -->
+    <div
+      class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-3 py-1.5 text-xs"
+    >
+      <label class="sr-only" for="coordinate-format">{{ t('Coordinate format') }}</label>
+      <select
+        id="coordinate-format"
+        class="!h-7 !min-h-7 !px-2 !text-xs"
+        (change)="coordinateFormat.set($any($event.target).value)"
+      >
+        @for (item of formats; track item.value) {
+          <option [value]="item.value">{{ t.any(item.label) }}</option>
+        }
+      </select>
+      <span class="font-mono tabular-nums">{{ t.any(coordinate()) }}</span>
+      <span class="flex-1"></span>
+      <span class="text-muted">{{ t('Zoom {0}', zoom().toFixed(1)) }}</span>
+      <span class="text-muted">{{ t('Data: WGS 84 (EPSG:4326)') }}</span>
+    </div>
+
+    @if (tableLayer(); as layer) {
+      <div class="h-[40%] min-h-52 flex-none border-t-2 border-accent">
+        <app-attribute-table
+          [layer]="layer"
+          [selectedId]="detail()?.id ?? null"
+          (picked)="pick($event)"
+          (filtered)="onFiltered($event)"
+          (closed)="closeTable()"
+        />
+      </div>
+    }
+  </div>
+</div>

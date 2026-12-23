@@ -1,0 +1,54 @@
+<div class="flex flex-col gap-5">
+  @let shown = plot();
+  <app-page-head
+    [title]="shown ? t('Plot {0}', shown.plotNo ?? '#' + shown.featureId) : t('Plot')"
+    [detail]="true"
+    [entryQuery]="(shown?.schemeCd ?? 0) < 0 ? { kind: 'village' } : {}"
+  >
+    @if (shown) {
+      <p meta class="page-sub">
+        {{ shown.fileName }} · {{ placeLine(shown) }}
+        @if (shown.areaSqM !== null) {
+          · {{ shown.areaSqM | number: '1.0-1' }} m²
+        }
+      </p>
+    }
+    @if (shown) {
+      <button type="button" class="btn-sm" (click)="details()?.openMap()">
+        {{ t('Show on map') }}
+      </button>
+    }
+    <app-back-button />
+  </app-page-head>
+
+  @if (error()) {
+    <p class="field-error" role="alert">{{ t.any(error()) }}</p>
+  }
+
+  @if (plot(); as p) {
+    @if (notes().length) {
+      <section class="panel flex flex-col gap-2 text-[0.8125rem]" role="note">
+        @for (note of notes(); track note.made.submissionId) {
+          <div>
+            <p class="font-semibold">{{ note.title }}</p>
+            <p class="text-muted">
+              {{ t(note.byLine, note.made.by, (note.made.at | date: 'dd/MM/yyyy, HH:mm') ?? '') }}
+              @if (note.made.approvedBy) {
+                · {{ t('approved by {0}', note.made.approvedBy) }}
+              }
+            </p>
+          </div>
+        }
+      </section>
+    }
+
+    <app-plot-details
+      [plot]="p"
+      [values]="values()"
+      [photoUrls]="photoUrls()"
+      (needPhoto)="fetchPhoto($event)"
+    />
+  } @else if (!error()) {
+    <app-list-state [loading]="true" />
+  }
+</div>

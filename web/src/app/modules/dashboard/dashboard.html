@@ -1,0 +1,739 @@
+@let v = view();
+@let c = v.cards;
+<div class="flex flex-col gap-5">
+  <!-- Page head: greeting, title, and the place, period and refresh on the right. -->
+  <app-page-head
+    [kicker]="greeting()"
+    [title]="t('Dashboard')"
+    [sub]="t('GIS field survey overview and progress') + ' · ' + v.scope"
+  >
+    @if (!loading() && data().surveys.length === 0) {
+      <span meta class="tag tag-warn w-fit">{{ t('No survey data yet') }}</span>
+    }
+    <div class="flex flex-col items-end gap-2">
+      @if (updatedAt()) {
+        <span class="text-xs font-medium text-white/85" role="status">{{
+          t('Updated {0}', updatedAt())
+        }}</span>
+      }
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <select
+          #zone
+          id="zone"
+          class="hero-select"
+          [attr.aria-label]="t('Zone')"
+          (change)="setZone(zone.value)"
+        >
+          @for (option of zoneOptions(); track option.value) {
+            <option [value]="option.value" [selected]="option.value === filters().zone">
+              {{ t.any(option.label) }}
+            </option>
+          }
+        </select>
+        <select
+          #project
+          id="project"
+          class="hero-select"
+          [attr.aria-label]="t('Scheme')"
+          (change)="setProject(project.value)"
+        >
+          @for (option of projectOptions(); track option.value) {
+            <option [value]="option.value" [selected]="option.value === filters().project">
+              {{ t.any(option.label) }}
+            </option>
+          }
+        </select>
+        <select
+          #period
+          id="period"
+          class="hero-select"
+          [attr.aria-label]="t('Period')"
+          (change)="setDays(period.value)"
+        >
+          <option value="7" [selected]="filters().days === 7">{{ t('Last 7 days') }}</option>
+          <option value="30" [selected]="filters().days === 30">{{ t('Last 30 days') }}</option>
+        </select>
+        <button
+          type="button"
+          class="btn-sm !h-10 gap-2 !px-4"
+          data-action="sync"
+          [disabled]="loading()"
+          (click)="load()"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            [class.animate-spin]="loading()"
+          >
+            <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
+          </svg>
+          {{ t('Sync') }}
+        </button>
+      </div>
+    </div>
+  </app-page-head>
+
+  @if (error()) {
+    <p class="notice notice-error" role="alert">
+      {{ t.any(error()) }}
+    </p>
+  }
+  @if (data().truncated) {
+    <p class="notice notice-warn" role="status">
+      {{ t('Only the newest {0} surveys of the year are counted here.', surveyLimit) }}
+    </p>
+  }
+
+  <!-- Summary: places, ground and surveys. -->
+  <section
+    class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+    [attr.aria-label]="t('Summary of survey activity')"
+  >
+    <div
+      class="panel kc"
+      data-accent="amber"
+      [appCardLink]="can('hierarchy_admin.VIEW') ? ['/projects'] : null"
+    >
+      <div class="kc-h">
+        <span class="kc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
+            />
+          </svg>
+        </span>
+        <div class="kc-t">
+          <span class="kc-l">{{ c.villagesOnly ? t('Villages') : t('Zones / Schemes') }}</span>
+          <p class="kc-v" [class.loading]="loading()">
+            {{ c.villagesOnly ? c.schemes : c.zones + ' / ' + c.schemes }}
+            <span class="kc-go" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M5 12H19M13 6L19 12L13 18" /></svg
+            ></span>
+          </p>
+        </div>
+        <span class="tag tag-warn"
+          ><i></i>{{ t('{0}% active', share(c.activeSchemes, c.schemes)) }}</span
+        >
+      </div>
+      <app-spark-line class="kc-s" [values]="c.spark.surveys" />
+      <div class="kc-f">
+        <span>{{
+          c.villagesOnly
+            ? c.schemes === 1
+              ? t('1 village')
+              : t('{0} villages', c.schemes)
+            : (c.zones === 1 ? t('1 zone') : t('{0} zones', c.zones)) +
+              ' · ' +
+              (c.schemes === 1 ? t('1 scheme') : t('{0} schemes', c.schemes))
+        }}</span>
+        <span>{{ t('{0} surveyed in the period', c.activeSchemes) }}</span>
+      </div>
+    </div>
+
+    <div
+      class="panel kc"
+      data-accent="brand"
+      [appCardLink]="can('gis_file.VIEW') ? ['/files'] : null"
+    >
+      <div class="kc-h">
+        <span class="kc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M6 6.5a2 2 0 1 0 0-.01M18 9.5a2 2 0 1 0 0-.01M9 18.5a2 2 0 1 0 0-.01M7.8 7.5l8.4 2M16.6 11.2l-6.2 5.6"
+            />
+          </svg>
+        </span>
+        <div class="kc-t">
+          <span class="kc-l">{{ t('Total GIS features') }}</span>
+          <p class="kc-v" [class.loading]="loading()">
+            {{ v.total.toLocaleString('en-IN') }}
+            <span class="kc-go" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M5 12H19M13 6L19 12L13 18" /></svg
+            ></span>
+          </p>
+        </div>
+        @if (c.failedFiles > 0) {
+          <span class="tag tag-err"
+            ><i></i
+            >{{
+              c.failedFiles === 1 ? t('1 file failed') : t('{0} files failed', c.failedFiles)
+            }}</span
+          >
+        }
+      </div>
+      <div class="kc-plots">
+        <span
+          ><b>{{ c.added }}</b> {{ t('new') }}</span
+        >
+        <span
+          ><b>{{ c.divided }}</b> {{ t('split') }}</span
+        >
+        <span
+          ><b>{{ c.joined }}</b> {{ t('merged') }}</span
+        >
+      </div>
+      <div class="kc-f">
+        <span>{{ t('survey areas loaded from GIS files') }}</span>
+        <span>{{ t('Plot changes in the period') }}</span>
+      </div>
+    </div>
+
+    <div class="panel kc md:col-span-2 xl:col-span-1" data-accent="blue">
+      <div class="kc-h">
+        <span class="kc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 13l2 2 4-4"
+            />
+          </svg>
+        </span>
+        <div class="kc-t">
+          <span class="kc-l">{{ t('Surveys conducted') }}</span>
+          <p class="kc-v" [class.loading]="loading()">{{ c.surveys.toLocaleString('en-IN') }}</p>
+        </div>
+        @if (c.change !== null) {
+          <span class="trend" [class.down]="c.change < 0"
+            >{{ c.change < 0 ? '↓' : '↑' }} {{ c.change < 0 ? -c.change : c.change }}%</span
+          >
+        }
+      </div>
+      <div class="flex flex-col gap-2">
+        <div
+          class="meter h-2"
+          role="progressbar"
+          [attr.aria-label]="t('Survey areas completed')"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="v.pct"
+        >
+          <span [style.width.%]="v.pct"></span>
+        </div>
+        <div class="kc-f">
+          <span>{{
+            t('{0}% of {1} areas completed', v.pct, v.total.toLocaleString('en-IN'))
+          }}</span>
+          <span>{{ t('{0} to go', v.pending.toLocaleString('en-IN')) }}</span>
+        </div>
+      </div>
+      <p class="text-xs text-muted">
+        {{
+          c.change === null
+            ? t('Last {0} days', filters().days)
+            : t('{0}% vs previous {1} days', (c.change >= 0 ? '+' : '') + c.change, filters().days)
+        }}
+      </p>
+    </div>
+  </section>
+
+  <!-- Survey status: who is surveying, and where the surveys stand. -->
+  <section
+    class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+    [attr.aria-label]="t('Survey status')"
+  >
+    <div
+      class="panel kc"
+      data-accent="cyan"
+      [appCardLink]="can('user_admin.VIEW') ? ['/users/list'] : null"
+    >
+      <div class="kc-h">
+        <span class="kc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-1a4 4 0 0 0-3-3.9M16 4.1a3.5 3.5 0 0 1 0 6.8"
+            />
+          </svg>
+        </span>
+        <div class="kc-t">
+          <span class="kc-l">{{ t('Registered surveyors') }}</span>
+          <p class="kc-v" [class.loading]="loading()">
+            {{ c.registeredSurveyors }}
+            <span class="kc-go" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M5 12H19M13 6L19 12L13 18" /></svg
+            ></span>
+          </p>
+        </div>
+        <span
+          class="tag tag-ok"
+          [attr.title]="t('{0}% active', share(c.activeSurveyors, c.registeredSurveyors))"
+          ><i></i>{{ share(c.activeSurveyors, c.registeredSurveyors) }}%</span
+        >
+      </div>
+      <app-spark-line class="kc-s" [values]="c.spark.surveyors" />
+      <div class="kc-f">
+        <span>{{
+          t('{0} of {1} surveyors sent surveys', c.activeSurveyors, c.registeredSurveyors)
+        }}</span>
+      </div>
+    </div>
+
+    <div class="panel kc" data-accent="ok">
+      <div class="kc-h">
+        <span class="kc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.7 2.7L16 10" />
+          </svg>
+        </span>
+        <div class="kc-t">
+          <span class="kc-l">{{ t('Approved') }}</span>
+          <p class="kc-v" [class.loading]="loading()">{{ c.statuses.approved }}</p>
+        </div>
+        <span class="tag tag-ok">{{ share(c.statuses.approved, c.surveys) }}%</span>
+      </div>
+      <app-spark-line class="kc-s" [values]="c.spark.approved" />
+      <div class="kc-f">
+        <span>{{ t('Approved surveys of the period') }}</span>
+      </div>
+    </div>
+
+    <div
+      class="panel kc"
+      data-accent="warn"
+      [appCardLink]="can('survey.VIEW') ? ['/survey/submissions'] : null"
+    >
+      <div class="kc-h">
+        <span class="kc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" />
+          </svg>
+        </span>
+        <div class="kc-t">
+          <span class="kc-l">{{ t('Waiting for review') }}</span>
+          <p class="kc-v" [class.loading]="loading()">
+            {{ c.statuses.submitted }}
+            <span class="kc-go" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M5 12H19M13 6L19 12L13 18" /></svg
+            ></span>
+          </p>
+        </div>
+        <span class="tag tag-warn">{{ share(c.statuses.submitted, c.surveys) }}%</span>
+      </div>
+      <app-spark-line class="kc-s" [values]="c.spark.submitted" />
+      <div class="kc-f">
+        <span>{{ t('Verification queue') }}</span>
+        @if (can('survey.VIEW')) {
+          <span class="kc-review">{{ t('Review') }} →</span>
+        }
+      </div>
+    </div>
+
+    <div
+      class="panel kc"
+      data-accent="err"
+      [appCardLink]="can('survey.VIEW') ? ['/survey/submissions'] : null"
+    >
+      <div class="kc-h">
+        <span class="kc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6" />
+          </svg>
+        </span>
+        <div class="kc-t">
+          <span class="kc-l">{{ t('Rejected') }}</span>
+          <p class="kc-v" [class.loading]="loading()">
+            {{ c.statuses.rejected }}
+            <span class="kc-go" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M5 12H19M13 6L19 12L13 18" /></svg
+            ></span>
+          </p>
+        </div>
+        <span class="tag tag-err">{{ share(c.statuses.rejected, c.surveys) }}%</span>
+      </div>
+      <app-spark-line class="kc-s" [values]="c.spark.rejected" />
+      <div class="kc-f">
+        <span>{{ t('Returned to the surveyor: {0}', c.statuses.returned) }}</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+    <section class="panel flex min-w-0 flex-col gap-4" aria-labelledby="pipeline-title">
+      <div class="flex flex-col gap-0.5">
+        <h2 id="pipeline-title" class="panel-title">{{ t('Survey review pipeline') }}</h2>
+        <p class="text-[0.8125rem] text-muted">
+          {{
+            t(
+              "Where this period's {0} surveys stand · click a status to show only it on the chart and map",
+              pipeline().total
+            )
+          }}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-5">
+        <svg
+          class="pipe-ring flex-none"
+          width="132"
+          height="132"
+          viewBox="0 0 132 132"
+          role="img"
+          [attr.aria-label]="t('Ring chart of survey statuses. Total {0}.', pipeline().total)"
+          (pointerleave)="pipeHover.set(null)"
+        >
+          <circle
+            cx="66"
+            cy="66"
+            r="52"
+            fill="none"
+            stroke="var(--color-line-soft)"
+            stroke-width="16"
+          />
+          @for (row of pipeline().rows; track row.status) {
+            @if (row.count) {
+              <circle
+                class="pipe-arc"
+                [class.dim]="pipeHover() && pipeHover() !== row.status"
+                cx="66"
+                cy="66"
+                r="52"
+                fill="none"
+                pathLength="100"
+                transform="rotate(-90 66 66)"
+                [attr.stroke-width]="
+                  pipeHover() === row.status || pickedStatus() === row.status ? 20 : 16
+                "
+                [attr.stroke]="row.color"
+                [attr.stroke-dasharray]="row.pct + ' ' + (100 - row.pct)"
+                [attr.stroke-dashoffset]="-row.offset"
+                (pointerenter)="pipeHover.set(row.status)"
+                (click)="pickStatus(row.status)"
+              />
+            }
+          }
+          <text x="66" y="62" text-anchor="middle" class="pipe-num">
+            {{ pipeline().center.value }}
+          </text>
+          <text x="66" y="80" text-anchor="middle" class="pipe-cap">
+            {{ t.any(pipeline().center.label) }}
+          </text>
+        </svg>
+        <div class="flex min-w-[10rem] flex-1 flex-col gap-0.5">
+          @for (row of pipeline().rows; track row.status) {
+            <button
+              type="button"
+              class="pipe-leg"
+              [attr.aria-pressed]="pickedStatus() === row.status"
+              (click)="pickStatus(row.status)"
+              (pointerenter)="pipeHover.set(row.status)"
+              (pointerleave)="pipeHover.set(null)"
+            >
+              <span class="size-2.5 flex-none rounded-[3px]" [style.background]="row.color"></span>
+              <span class="flex-1 text-left text-label">{{ t.any(row.label) }}</span>
+              <b class="tabular-nums">{{ row.count }}</b>
+              <span class="w-10 text-right text-xs text-muted tabular-nums">{{ row.share }}%</span>
+            </button>
+          }
+        </div>
+      </div>
+      <div class="mt-auto flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-3">
+        <div class="flex flex-col">
+          <small class="text-[0.6875rem] text-muted">{{ t('Reviewed') }}</small>
+          <b class="text-[1.0625rem] tabular-nums">{{
+            t('{0} of {1}', pipeline().reviewed, pipeline().total)
+          }}</b>
+        </div>
+        <div class="flex flex-col">
+          <small class="text-[0.6875rem] text-muted">{{ t('Waiting') }}</small>
+          <b class="text-[1.0625rem] tabular-nums">{{ c.statuses.submitted }}</b>
+        </div>
+        <div class="flex flex-col">
+          <small class="text-[0.6875rem] text-muted">{{ t('Oldest waiting') }}</small>
+          <b class="text-[1.0625rem] tabular-nums">{{ pipeline().oldest || '—' }}</b>
+        </div>
+        <div class="flex flex-col">
+          <small class="text-[0.6875rem] text-muted">{{ t('Returned') }}</small>
+          <b class="text-[1.0625rem] tabular-nums">{{ c.statuses.returned }}</b>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel flex min-w-0 flex-col gap-4" aria-labelledby="date-title">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="date-title" class="panel-title">{{ t('Date-wise survey count') }}</h2>
+          <p class="text-[0.8125rem] text-muted">
+            {{
+              chartMode() === 'daily'
+                ? t('Surveys per day, last {0} days', filters().days)
+                : t('Surveys per week, last {0} weeks', chartWeeks)
+            }}
+          </p>
+        </div>
+        <div class="seg" role="group" [attr.aria-label]="t('Chart period')">
+          <button
+            type="button"
+            [attr.aria-pressed]="chartMode() === 'daily'"
+            (click)="chartMode.set('daily')"
+          >
+            {{ t('Daily') }}
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="chartMode() === 'weekly'"
+            (click)="chartMode.set('weekly')"
+          >
+            {{ t('Weekly') }}
+          </button>
+        </div>
+      </div>
+      <app-count-line
+        [bars]="chart().bars"
+        [label]="t('Bar chart of surveys. Total {0}.', chart().total)"
+      />
+      <div class="grid grid-cols-3 gap-3 border-t border-line pt-3">
+        <div class="flex flex-col">
+          <small class="text-[0.8125rem] text-muted">{{ t('Average') }}</small>
+          <b class="text-lg tabular-nums">{{ chart().average }}</b>
+        </div>
+        <div class="flex flex-col">
+          <small class="text-[0.8125rem] text-muted">{{ t('Peak') }}</small>
+          <b class="text-lg tabular-nums">{{ chart().peak }}</b>
+        </div>
+        <div class="flex flex-col">
+          <small class="text-[0.8125rem] text-muted">{{ t('Total') }}</small>
+          <b class="text-lg tabular-nums">{{ chart().total }}</b>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+    <section class="panel flex min-w-0 flex-col gap-4" aria-labelledby="team-title">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-col gap-0.5">
+          <div class="flex items-center gap-2">
+            <h2 id="team-title" class="panel-title">{{ t('User-wise survey status') }}</h2>
+            <span class="tag tag-brand">{{ team().length }}</span>
+          </div>
+          <p class="text-[0.8125rem] text-muted">
+            {{ t('Surveys sent and approved per field surveyor, click a heading to sort') }}
+          </p>
+        </div>
+        <span class="live">{{ t('Last {0} days', filters().days) }}</span>
+      </div>
+      <div class="overflow-x-auto rounded-[10px] border border-line">
+        <table class="w-full min-w-[620px] border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-line text-left uppercase">
+              @for (column of teamColumns; track column.key) {
+                <th
+                  scope="col"
+                  class="h-10 px-3 first:pl-4"
+                  [class.text-right]="column.num"
+                  [attr.aria-sort]="ariaSort(column.key)"
+                >
+                  <button
+                    type="button"
+                    class="inline-flex cursor-pointer items-center gap-1 tracking-[0.06em] uppercase transition-colors hover:text-ink"
+                    [attr.aria-label]="t('Sort by {0}', t(column.label))"
+                    (click)="sortBy(column.key)"
+                  >
+                    {{ t(column.label) }}{{ arrow(column.key) }}
+                    @if (!arrow(column.key)) {
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
+                      </svg>
+                    }
+                  </button>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of teamShown(); track row.name) {
+              <tr class="team-row h-[60px] border-b border-line-soft last:border-b-0">
+                <th scope="row" class="px-3 pl-4 text-left font-semibold">
+                  <span class="flex items-center gap-2.5">
+                    <span
+                      class="avatar"
+                      aria-hidden="true"
+                      [attr.data-initials]="initials(row.name)"
+                    ></span>
+                    <span class="flex min-w-0 flex-col">
+                      <span class="truncate">{{ row.name }}</span>
+                      <small class="truncate text-xs font-normal text-muted">{{ row.place }}</small>
+                    </span>
+                  </span>
+                </th>
+                <td class="px-3 text-right tabular-nums">{{ row.total }}</td>
+                <td class="px-3 text-right font-semibold tabular-nums">{{ row.approved }}</td>
+                <td class="px-3">
+                  <span class="flex items-center gap-2.5">
+                    <span class="meter h-1.5 w-16 flex-none"
+                      ><span [style.width.%]="row.pct"></span
+                    ></span>
+                    <span class="text-xs tabular-nums">{{ row.pct }}%</span>
+                  </span>
+                </td>
+                <td class="px-3">
+                  <span class="tag tag-info">{{ row.last }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (team().length === 0) {
+          <p class="p-5 text-center text-[0.8125rem] text-muted">
+            {{ t('No surveys match these filters.') }}
+          </p>
+        }
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <span class="text-[0.8125rem] text-muted">{{
+          t('Showing {0} of {1} field surveyors', teamShown().length, team().length)
+        }}</span>
+        @if (team().length > teamRows) {
+          <button type="button" class="btn-sm gap-2" (click)="teamAll.set(!teamAll())">
+            {{ teamAll() ? t('Show fewer') : t('View all surveyors') }}
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="panel flex min-w-0 flex-col gap-4" aria-labelledby="schemes-title">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="schemes-title" class="panel-title">{{ t('Scheme-wise completion') }}</h2>
+          <p class="text-[0.8125rem] text-muted">
+            {{
+              t(
+                '{0} of {1} schemes · click one to show its data',
+                schemes().length,
+                v.schemeRows.length
+              )
+            }}
+          </p>
+        </div>
+        <div class="seg" role="group" [attr.aria-label]="t('Sort schemes')">
+          @for (order of schemeOrders; track order.value) {
+            <button
+              type="button"
+              [attr.aria-pressed]="schemeSort() === order.value"
+              [title]="t(order.title)"
+              (click)="schemeSort.set(order.value)"
+            >
+              {{ t(order.label) }}
+            </button>
+          }
+        </div>
+      </div>
+      <ul class="flex flex-col gap-1">
+        @for (row of schemes(); track row.project) {
+          @let picked = row.project === filters().project;
+          <li>
+            <button
+              type="button"
+              class="pb flex w-full cursor-pointer flex-col gap-2 rounded-[10px] px-3 py-2.5 text-left transition-colors hover:bg-hover"
+              [class.bg-tint]="picked"
+              [attr.aria-pressed]="picked"
+              [attr.aria-label]="
+                picked
+                  ? t('{0}: show all schemes again', row.name)
+                  : t('Show the data of {0}', row.name)
+              "
+              (click)="pickScheme(row.project!)"
+            >
+              <span class="flex items-baseline justify-between gap-3">
+                <span class="flex min-w-0 flex-col">
+                  <span class="truncate text-sm font-semibold" [class.text-accent-ink]="picked">{{
+                    row.name
+                  }}</span>
+                  <small class="truncate text-xs text-muted">{{ row.zoneName }}</small>
+                </span>
+                <span class="flex-none text-right">
+                  <b class="text-sm tabular-nums">{{ row.pct }}%</b>
+                  <small class="block text-xs text-muted tabular-nums"
+                    >{{ row.done }} / {{ row.features }}</small
+                  >
+                </span>
+              </span>
+              <span class="meter h-2"><span [style.width.%]="row.pct"></span></span>
+            </button>
+          </li>
+        }
+      </ul>
+      @if (v.schemeRows.length === 0) {
+        <p class="text-center text-[0.8125rem] text-muted">{{ t('No schemes in this view.') }}</p>
+      }
+      @if (v.schemeRows.length > schemeRows) {
+        <button
+          type="button"
+          class="btn-primary mt-auto w-full"
+          (click)="schemesAll.set(!schemesAll())"
+        >
+          {{ schemesAll() ? t('Show fewer') : t('View all schemes') }}
+        </button>
+      }
+    </section>
+  </div>
+
+  <section class="panel flex min-w-0 flex-col gap-3" aria-labelledby="map-title">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex flex-col gap-0.5">
+        <h2 id="map-title" class="panel-title flex items-center gap-2">
+          {{ t('GIS survey status map') }}
+        </h2>
+        <p class="text-[0.8125rem] text-muted">
+          {{ t('Click a plot to show its scheme, a dot to open its survey') }}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="live">{{ t('Latest status') }}</span>
+        @if (can('gis_file.VIEW')) {
+          <button type="button" class="btn-primary !h-9 gap-1.5" (click)="go(['/map'])">
+            {{ t('Open in Map') }}
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        }
+      </div>
+    </div>
+    <app-survey-map
+      class="overflow-hidden rounded-[10px]"
+      [schemes]="v.mapSchemes"
+      [surveys]="v.mapSurveys"
+      [label]="v.mapLabel"
+      [selected]="filters().project"
+      (pick)="pickScheme($event)"
+    />
+  </section>
+</div>

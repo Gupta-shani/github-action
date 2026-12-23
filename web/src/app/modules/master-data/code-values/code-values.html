@@ -1,0 +1,185 @@
+<div class="flex flex-col gap-5">
+  <app-page-head [title]="t('Code values')" [sub]="t('Manage the code values of each field.')" />
+
+  <section class="panel !p-0" [attr.aria-label]="t('Code values')">
+    <div class="flex flex-wrap items-end justify-between gap-3 p-4">
+      <div class="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+        <div class="flex max-w-110 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="field">{{
+            t('Field')
+          }}</label>
+          <select id="field" #field (change)="selectField(field.value)">
+            <option value="">{{ t('Select a field') }}</option>
+            @for (item of fields(); track item.code) {
+              <option [value]="item.code">{{ item.businessName }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="code-search">{{
+            t('Search')
+          }}</label>
+          <input
+            id="code-search"
+            class="text-input"
+            type="search"
+            maxlength="100"
+            [placeholder]="t('Code or value')"
+            [disabled]="!fieldCode()"
+            #q
+            (input)="paging.search(q.value)"
+          />
+        </div>
+      </div>
+      @if (canCreate()) {
+        <button type="button" class="btn-primary" [disabled]="!fieldCode()" (click)="open('new')">
+          {{ t('Add code value') }}
+        </button>
+      }
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">
+        {{ t.any(error()) }}
+      </p>
+    }
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-160 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="w-20 px-4 py-2.5">{{ t('Sr. No') }}</th>
+            <th class="w-24 px-4 py-2.5">{{ t('ID') }}</th>
+            <th class="px-4 py-2.5">{{ t('Code') }}</th>
+            <th class="px-4 py-2.5">{{ t('Value') }}</th>
+            <th class="px-4 py-2.5">
+              <span class="sr-only">{{ t('Actions') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows() ?? []; track row.id) {
+            <tr class="border-b border-line">
+              <td class="px-4 py-2 tabular-nums">{{ paging.firstSerial() + $index }}</td>
+              <td class="px-4 py-2 tabular-nums">{{ row.id }}</td>
+              <td class="px-4 py-2 font-semibold">{{ row.code }}</td>
+              <td class="px-4 py-2">{{ row.value }}</td>
+              <td class="px-4 py-2">
+                <span class="flex justify-end gap-1.5">
+                  @if (canUpdate()) {
+                    <button
+                      type="button"
+                      class="btn-sm"
+                      [attr.aria-label]="t('Edit {0}', row.code)"
+                      (click)="open(row)"
+                    >
+                      {{ t('Edit') }}
+                    </button>
+                  }
+                  @if (canDelete()) {
+                    <button
+                      type="button"
+                      class="btn-sm btn-sm-danger"
+                      [attr.aria-label]="t('Delete {0}', row.code)"
+                      (click)="askDelete(row)"
+                    >
+                      {{ t('Delete') }}
+                    </button>
+                  }
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5">
+                <app-list-state
+                  [loading]="rows() === null && !!fieldCode()"
+                  [text]="
+                    rows() !== null
+                      ? t('No code value matches.')
+                      : t('Select a field to see its code values.')
+                  "
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+  </section>
+</div>
+
+<dialog
+  #formDialog
+  class="m-auto w-[min(440px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="code-value-form-title"
+  (close)="editing.set(null)"
+>
+  <app-dialog-close />
+  @if (editing(); as current) {
+    <h2 id="code-value-form-title" class="mb-4 font-display text-lg font-semibold">
+      {{ current === 'new' ? t('Create code value') : t('Update code value') }}
+    </h2>
+    <form
+      class="flex flex-col gap-4"
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      novalidate
+      autocomplete="off"
+    >
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="code">{{ t('Code') }}</label>
+        <input id="code" class="text-input" formControlName="code" maxlength="50" />
+        @if (form.controls.code.touched && form.controls.code.invalid) {
+          <span class="field-error">{{ t('Enter the code.') }}</span>
+        }
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="value">{{ t('Value') }}</label>
+        <input id="value" class="text-input" formControlName="value" maxlength="255" />
+        @if (form.controls.value.touched && form.controls.value.invalid) {
+          <span class="field-error">{{ t('Enter the value.') }}</span>
+        }
+      </div>
+      @if (dialogError()) {
+        <p class="field-error" role="alert">
+          {{ t.any(dialogError()) }}
+        </p>
+      }
+      <div class="flex flex-wrap justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="close()">{{ t('Cancel') }}</button>
+        <button type="submit" class="btn-primary" [disabled]="busy()">
+          {{ current === 'new' ? t('Create') : t('Update') }}
+        </button>
+      </div>
+    </form>
+  }
+</dialog>
+
+<dialog
+  #deleteDialog
+  class="m-auto w-[min(440px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="code-value-delete-title"
+  (close)="deleting.set(null)"
+>
+  <app-dialog-close />
+  <div class="flex flex-col gap-4">
+    <h2 id="code-value-delete-title" class="font-display text-lg font-semibold">
+      {{ t('Delete code value?') }}
+    </h2>
+    <p class="text-sm">
+      {{ t('Are you sure you want to delete') }} <strong>{{ deleting()?.value }}</strong
+      >{{ t('? It will no longer be offered as a choice.') }}
+    </p>
+    @if (dialogError()) {
+      <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+    }
+    <div class="flex justify-end gap-2.5">
+      <button type="button" class="btn-sm" (click)="close()">{{ t('Cancel') }}</button>
+      <button type="button" class="btn-danger" [disabled]="busy()" (click)="remove()">
+        {{ t('Delete') }}
+      </button>
+    </div>
+  </div>
+</dialog>

@@ -1,0 +1,161 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Surveys')"
+    [sub]="
+      t(
+        'Surveys sent from the app and the web, in your places. Open one to see what changed and to review it.'
+      )
+    "
+  />
+
+  <section class="panel !p-0" [attr.aria-label]="t('Surveys')">
+    <div class="flex min-w-0 flex-wrap items-end gap-3 p-4">
+      <div class="flex min-w-52 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="survey-show">{{
+          t('Show')
+        }}</label>
+        <select id="survey-show" #show (change)="pickShow(show.value, st)">
+          @if (canReview) {
+            <option value="review" selected>{{ t('Waiting for my review') }}</option>
+          }
+          <option value="all">{{ t('All surveys') }}</option>
+          <option value="mine" [selected]="!canReview">{{ t('Sent by me') }}</option>
+        </select>
+      </div>
+      <div class="flex min-w-48 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="survey-kind">{{
+          t('Survey type')
+        }}</label>
+        <select id="survey-kind" #kd (change)="pickKind(kd.value)">
+          <option value="">{{ t('Schemes and villages') }}</option>
+          <option value="scheme">{{ t('Schemes') }}</option>
+          <option value="village">{{ t('Villages') }}</option>
+        </select>
+      </div>
+      <div class="flex min-w-48 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="survey-status">{{
+          t('Status')
+        }}</label>
+        <select id="survey-status" #st (change)="pickStatus(st.value, show)">
+          <option value="">{{ t('Any status') }}</option>
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ t.any(statusLabel[status]) }}</option>
+          }
+        </select>
+      </div>
+      <div class="flex min-w-52 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="survey-flag">{{
+          t('Warning')
+        }}</label>
+        <select id="survey-flag" #fl (change)="filter({ flag: fl.value })">
+          <option value="">{{ t('Any') }}</option>
+          @for (flag of flags; track flag) {
+            <option [value]="flag">{{ t.any(flagLabel[flag]) }}</option>
+          }
+        </select>
+      </div>
+      <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="survey-search">{{
+          t('Search')
+        }}</label>
+        <input
+          id="survey-search"
+          class="text-input"
+          type="search"
+          maxlength="100"
+          [placeholder]="t('Surveyor, value, survey number or place')"
+          #q
+          (input)="paging.search(q.value)"
+        />
+      </div>
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">{{ t.any(error()) }}</p>
+    }
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-260 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="px-4 py-2.5">{{ t('No.') }}</th>
+            <th class="px-4 py-2.5">{{ t('Plot') }}</th>
+            <th class="px-4 py-2.5">{{ t('Place') }}</th>
+            <th class="px-4 py-2.5">{{ t('Surveyor') }}</th>
+            <th class="px-4 py-2.5">{{ t('Sent') }}</th>
+            <th class="px-4 py-2.5">{{ t('Changes') }}</th>
+            <th class="px-4 py-2.5">{{ t('Warnings') }}</th>
+            <th class="px-4 py-2.5">{{ t('Status') }}</th>
+            <th class="px-4 py-2.5">
+              <span class="sr-only">{{ t('Actions') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows() ?? []; track row.id) {
+            <tr class="border-b border-line align-top">
+              <td class="px-4 py-2 tabular-nums">#{{ row.id }}</td>
+              <td class="px-4 py-2">
+                <span class="font-medium">{{ plotTitle(row) }}</span>
+                <div class="text-xs text-muted">{{ row.fileName }}</div>
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem]"><app-survey-place [place]="row" /></td>
+              <td class="px-4 py-2 text-[0.8125rem]">
+                {{ row.surveyor }}
+                <div class="text-xs text-muted">
+                  {{ row.channel === 'MOBILE' ? t('Mobile app') : t('Web') }}
+                </div>
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem] tabular-nums">
+                {{ row.receivedAt | date: 'dd/MM/yyyy, HH:mm' }}
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem] tabular-nums">
+                {{ row.changed === 1 ? t('1 field') : t('{0} fields', row.changed) }}
+                <div class="text-xs text-muted">
+                  {{ row.photos === 1 ? t('1 photo') : t('{0} photos', row.photos) }}
+                </div>
+              </td>
+              <td class="px-4 py-2">
+                <span class="flex flex-wrap gap-1">
+                  @for (flag of row.flags; track flag) {
+                    <span class="tag bg-warn-soft text-warn">{{
+                      t.any(flagLabel[flag] ?? flag)
+                    }}</span>
+                  } @empty {
+                    <span class="text-muted">–</span>
+                  }
+                </span>
+              </td>
+              <td class="px-4 py-2">
+                <span class="tag" [class]="statusPill[row.status]">{{
+                  t.any(statusLabel[row.status])
+                }}</span>
+                @if (row.reviewChannel === 'SYSTEM') {
+                  <div class="mt-1 text-xs text-muted">{{ t('Approved automatically') }}</div>
+                } @else if (row.reviewer) {
+                  <div class="mt-1 text-xs text-muted">{{ row.reviewer }}</div>
+                }
+              </td>
+              <td class="px-4 py-2">
+                <span class="flex justify-end">
+                  <a
+                    class="btn-sm whitespace-nowrap"
+                    [routerLink]="['/survey/submissions', row.id]"
+                    >{{ row.canReview ? t('Review') : t('Open') }}</a
+                  >
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="10">
+                <app-list-state [loading]="rows() === null" [text]="t('No survey matches.')" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+  </section>
+</div>

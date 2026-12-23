@@ -1,0 +1,146 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Access review')"
+    [sub]="
+      t(
+        'Who holds a role, where they work and when they last signed in. Take a role away on the Role assignment screen.'
+      )
+    "
+  />
+
+  <section class="panel !p-0" [attr.aria-label]="t('Access review')">
+    <div class="flex min-w-0 flex-wrap items-end gap-3 p-4">
+      <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="review-search">{{
+          t('Search')
+        }}</label>
+        <input
+          id="review-search"
+          class="text-input"
+          type="search"
+          [placeholder]="t('User or role')"
+          #q
+          (input)="paging.search(q.value)"
+        />
+      </div>
+      <div class="flex min-w-60 flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="review-show">{{
+          t('Show')
+        }}</label>
+        <select id="review-show" #s (change)="showUnused(s.value)">
+          <option value="all">{{ t('All users') }}</option>
+          <option value="unused">{{ t('Not signed in for {0} days', staleDays) }}</option>
+        </select>
+      </div>
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">{{ t.any(error()) }}</p>
+    }
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-240 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="px-4 py-2.5">{{ t('User') }}</th>
+            <th class="px-4 py-2.5">{{ t('Role') }}</th>
+            <th class="px-4 py-2.5">{{ t('Works at') }}</th>
+            <th class="px-4 py-2.5">{{ t('Holds a role since') }}</th>
+            <th class="px-4 py-2.5">{{ t('Last sign-in') }}</th>
+            <th class="px-4 py-2.5">
+              <span class="sr-only">{{ t('Actions') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of rows(); track user.userId) {
+            <tr class="border-b border-line align-top">
+              <td class="px-4 py-2">
+                <span class="font-medium">{{ user.userName }}</span>
+                <div class="text-xs text-muted">{{ user.username }}</div>
+              </td>
+              <td class="px-4 py-2">{{ user.roles.join(', ') }}</td>
+              <td class="px-4 py-2 text-[0.8125rem]">{{ user.places ?? t('Not placed yet') }}</td>
+              <td class="px-4 py-2 text-[0.8125rem] tabular-nums">
+                {{ user.since | date: 'dd/MM/yyyy' }}
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem] tabular-nums">
+                @if (user.lastSignIn) {
+                  {{ user.lastSignIn | date: 'dd/MM/yyyy, HH:mm' }}
+                } @else {
+                  <span class="text-warn">{{ t('Never') }}</span>
+                }
+              </td>
+              <td class="px-4 py-2">
+                <span class="flex justify-end">
+                  <button
+                    type="button"
+                    class="btn-sm"
+                    [attr.aria-label]="t('What {0} can do', user.userName)"
+                    (click)="look(user)"
+                  >
+                    {{ t('What can they do?') }}
+                  </button>
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                <app-list-state
+                  [loading]="!rows() && !error()"
+                  [text]="rows() ? t('No user matches.') : t('The list could not be loaded.')"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+  </section>
+</div>
+
+<dialog
+  #accessDialog
+  class="m-auto w-[min(640px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="access-review-title"
+  (close)="viewing.set(null)"
+>
+  <app-dialog-close />
+  @if (viewing(); as user) {
+    <div class="flex flex-col gap-4">
+      <h2 id="access-review-title" class="font-display text-lg font-semibold">
+        {{ t('What {0} can do', user.userName) }}
+      </h2>
+      <p class="text-[0.8125rem] text-muted">{{ user.roles.join(', ') }}</p>
+      @if (accessError()) {
+        <p class="field-error" role="alert">{{ t.any(accessError()) }}</p>
+      } @else if (access() === null) {
+        <p class="flex items-center gap-2 text-[0.8125rem] text-muted" role="status">
+          <span class="loader" aria-hidden="true"></span>{{ t('Loading…') }}
+        </p>
+      } @else {
+        <ul class="overflow-hidden rounded-[10px] border border-line">
+          @for (item of access(); track item.resource) {
+            <li
+              class="flex flex-wrap gap-x-4 gap-y-1 border-b border-line-soft px-4 py-2 text-[0.8125rem] last:border-b-0"
+            >
+              <span class="min-w-40 font-medium">{{ t.any(item.resource) }}</span>
+              <span class="text-muted">{{ item.actions.join(', ') }}</span>
+            </li>
+          } @empty {
+            <li class="px-4 py-3 text-[0.8125rem] text-muted">
+              {{ t('This user holds no role now.') }}
+            </li>
+          }
+        </ul>
+      }
+      <div class="flex justify-end">
+        <button type="button" class="btn-sm" (click)="accessDialog.close()">
+          {{ t('Close') }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

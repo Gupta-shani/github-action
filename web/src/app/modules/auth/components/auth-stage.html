@@ -1,0 +1,233 @@
+<div
+  class="fit"
+  [class.forgot]="variant() === 'forgot'"
+  [class.dark]="dark()"
+  [class.ready]="ready()"
+  [class.lite]="lite()"
+>
+  @if (customBackground(); as bg) {
+    <div class="photo" [style.background-image]="bg" aria-hidden="true"></div>
+  }
+  <!-- One photo fills the whole window (cover); its clouds, river and pulses move with it. -->
+  <div
+    class="layer bg"
+    [class.custom]="customBackground()"
+    [style.left.px]="cover().left"
+    [style.top.px]="cover().top"
+    [style.transform]="'scale(' + cover().s + ')'"
+    aria-hidden="true"
+  >
+    <div class="cl-c cl-sky" aria-hidden="true">
+      <div class="cl-f a"></div>
+      <div class="cl-f b"></div>
+    </div>
+    <div class="cl-c cl-mist" aria-hidden="true"><div class="cl-f m"></div></div>
+    <!-- the river's moving water (river-painter.ts), its mirrored copy right of the card included -->
+    <canvas #waterOverlay class="water overlay" aria-hidden="true"></canvas>
+    <canvas #waterScreen class="water screen" aria-hidden="true"></canvas>
+    <ng-container [ngTemplateOutlet]="pulses" />
+    <!-- the photo right of the card is the left side mirrored: its map pulses are mirrored too -->
+    <div class="mirror-clip" aria-hidden="true">
+      <div class="mirror"><ng-container [ngTemplateOutlet]="pulses" /></div>
+    </div>
+    <div class="lg-orb orb-1" aria-hidden="true"></div>
+    <div class="lg-orb orb-2" aria-hidden="true">
+      @if (!dark()) {
+        <svg
+          class="mini-river"
+          width="360"
+          height="417"
+          viewBox="0 0 360 417"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id="rv-mini-body" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#bfeaec" />
+              <stop offset=".5" stop-color="#4bb3c2" />
+              <stop offset="1" stop-color="#0b5a70" />
+            </linearGradient>
+          </defs>
+          <path [attr.d]="miniRiver" class="mr-shadow" vector-effect="non-scaling-stroke" />
+          <path [attr.d]="miniRiver" class="mr-body" vector-effect="non-scaling-stroke" />
+          <path [attr.d]="miniRiver" class="rv-mini-rip" vector-effect="non-scaling-stroke" />
+          <path [attr.d]="miniRiver" class="rv-mini-sp" vector-effect="non-scaling-stroke" />
+          <path [attr.d]="miniRiver" class="rv-mini-sp2" vector-effect="non-scaling-stroke" />
+        </svg>
+      }
+    </div>
+  </div>
+
+  <!-- The design itself, fitted to the window: never cropped, never scrolling. -->
+  <div
+    class="layer stage"
+    [style.left.px]="fit().left"
+    [style.top.px]="fit().top"
+    [style.transform]="'scale(' + fit().s + ')'"
+  >
+    <img class="card-art" src="auth-art/card.webp" alt="" width="514" height="719" />
+    <img
+      class="logo"
+      [src]="customLogo() ?? 'auth-art/logo-pin.png'"
+      alt=""
+      width="108"
+      height="108"
+    />
+    @for (f of features; track f.left; let i = $index) {
+      <img
+        class="feat-icon"
+        [src]="'auth-art/feat-' + (i + 1) + '.png'"
+        [style.left.px]="f.icon - 30"
+        alt=""
+        width="60"
+        height="60"
+      />
+    }
+    <span class="divider" style="left: 202px" aria-hidden="true"></span>
+    <span class="divider" style="left: 377px" aria-hidden="true"></span>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <div
+    class="layer stage"
+    [style.left.px]="fit().left"
+    [style.top.px]="fit().top"
+    [style.transform]="'scale(' + fit().s + ')'"
+  >
+    @for (p of markPings; track $index) {
+      <span
+        class="gs-ping"
+        aria-hidden="true"
+        [style.left.px]="p.x"
+        [style.top.px]="p.y"
+        [style.--s]="p.s + 'px'"
+        [style.--c]="p.c"
+        ><i></i><i></i><i></i><b></b
+      ></span>
+    }
+    <div class="brand">{{ branding.portalName() }}</div>
+    <h1 class="hero">{{ t('GIS File Viewing') }}<br />{{ t('and Field Data Feeding') }}</h1>
+    <p class="sub">
+      {{ t('View maps, manage field data and monitor') }}<br />{{
+        t('survey activities, in one secure place.')
+      }}
+    </p>
+    <span class="lg-halo" style="left: 107px; top: 548px" aria-hidden="true"></span>
+    <span
+      class="lg-halo"
+      style="left: 285px; top: 548px; animation-delay: 1.2s"
+      aria-hidden="true"
+    ></span>
+    <span
+      class="lg-halo"
+      style="left: 458px; top: 548px; animation-delay: 2.4s"
+      aria-hidden="true"
+    ></span>
+    @for (f of features; track f.left) {
+      <div class="feat" [style.left.px]="f.left">
+        <div class="feat-t">{{ t(f.title) }}</div>
+        <div class="feat-s">{{ t(f.sub) }}</div>
+      </div>
+    }
+
+    <button
+      type="button"
+      class="theme-btn"
+      data-option="theme"
+      [attr.aria-label]="dark() ? t('Switch to light theme') : t('Switch to dark theme')"
+      [title]="dark() ? t('Switch to light theme') : t('Switch to dark theme')"
+      (click)="toggleTheme()"
+    >
+      @if (dark()) {
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M4.9 4.9 L6.3 6.3 M17.7 17.7 L19.1 19.1 M4.9 19.1 L6.3 17.7 M17.7 6.3 L19.1 4.9"
+          />
+        </svg>
+      } @else {
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 14.5 A8 8 0 1 1 9.5 4 A6.5 6.5 0 0 0 20 14.5 Z" />
+        </svg>
+      }
+    </button>
+    <button
+      type="button"
+      class="lang-btn"
+      data-option="language"
+      [attr.aria-label]="t('Language') + ': ' + (lang() === 'hi' ? 'हिंदी' : 'English')"
+      (click)="toggleLang()"
+    >
+      <svg
+        class="globe"
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M2.5 12 H21.5 M12 2.5 C15 5.5 15 18.5 12 21.5 M12 2.5 C9 5.5 9 18.5 12 21.5" />
+      </svg>
+      <span class="lang-name" [lang]="lang() === 'hi' ? 'hi' : 'en'">{{
+        lang() === 'hi' ? 'हिंदी' : 'English'
+      }}</span>
+      <svg
+        class="chev"
+        width="14"
+        height="14"
+        viewBox="0 0 14 14"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M2.5 5 L7 9.5 L11.5 5" />
+      </svg>
+    </button>
+
+    @if (dark() && variant() === 'login') {
+      <!-- the card picture is light: in the dark theme it is inverted and drawn above the dimming -->
+      <div class="dark-card" aria-hidden="true">
+        <img src="auth-art/card.webp" alt="" width="514" height="719" />
+      </div>
+    }
+    <ng-content />
+  </div>
+</div>
+
+<ng-template #pulses>
+  @for (p of pings; track $index) {
+    <span
+      class="gs-ping"
+      aria-hidden="true"
+      [style.left.px]="p.x"
+      [style.top.px]="p.y"
+      [style.--s]="p.s + 'px'"
+      [style.--c]="p.c"
+      ><i></i><i></i><i></i><b></b
+    ></span>
+  }
+</ng-template>

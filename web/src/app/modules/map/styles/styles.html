@@ -1,0 +1,1076 @@
+<div class="flex min-h-0 flex-1 flex-col bg-page text-ink max-lg:overflow-y-auto lg:flex-row">
+  <!-- Editor -->
+  <section
+    class="flex w-full flex-none flex-col border-b border-line bg-surface lg:w-[440px] lg:border-r lg:border-b-0"
+    aria-labelledby="styles-title"
+  >
+    <div class="flex flex-col gap-3 border-b border-line px-4 py-3.5">
+      <div class="flex flex-col gap-0.5">
+        <h1 id="styles-title" class="font-display text-xl font-semibold">
+          {{ t('Layer styles') }}
+        </h1>
+        <p class="text-[0.8125rem] text-muted">
+          {{
+            t(
+              'The colours, lines and labels of each layer on the map, for everyone. The change shows on the web and in the app.'
+            )
+          }}
+        </p>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-[0.8125rem] font-medium" for="style-layer">{{ t('Layer') }}</label>
+        <select
+          id="style-layer"
+          [disabled]="dirty() || layers().length === 0"
+          (change)="choose(+$any($event.target).value)"
+        >
+          @if (!layer()) {
+            <option value="" selected disabled>{{ t('Choose a layer') }}</option>
+          }
+          @for (item of layers(); track item.id) {
+            <option [value]="item.id" [selected]="item.id === layerId()">
+              {{ item.name
+              }}{{ item.name !== item.datasetName ? ' (' + item.datasetName + ')' : '' }}
+            </option>
+          }
+        </select>
+        @if (dirty()) {
+          <span class="text-xs text-warn">{{
+            t('Save or discard the changes to choose another layer.')
+          }}</span>
+        }
+      </div>
+    </div>
+
+    @if (loading()) {
+      <app-list-state [loading]="true" />
+    } @else if (!layer()) {
+      <div class="flex flex-col gap-2 px-4 py-6 text-sm text-muted">
+        @if (layers().length === 0) {
+          <p>{{ t('There is no layer you may style yet.') }}</p>
+          <a class="font-semibold text-accent-ink underline" routerLink="/files">{{
+            t('Upload a GIS file')
+          }}</a>
+        } @else {
+          <p>{{ t('Choose a layer to change how it looks.') }}</p>
+        }
+      </div>
+    }
+
+    @if (style(); as s) {
+      <div class="tabs m-2 !flex" role="tablist" [attr.aria-label]="t('Style settings')">
+        @for (
+          item of [
+            ['symbol', 'Symbol'],
+            ['classify', 'Classify'],
+            ['labels', 'Labels'],
+            ['visibility', 'Visibility'],
+          ];
+          track item[0]
+        ) {
+          <button
+            type="button"
+            role="tab"
+            class="tab flex-1 justify-center !px-2"
+            [attr.aria-selected]="tab() === item[0]"
+            (click)="tab.set($any(item[0]))"
+          >
+            {{ t.any(item[1]) }}
+          </button>
+        }
+      </div>
+
+      <div
+        class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 text-sm"
+        role="tabpanel"
+      >
+        @switch (tab()) {
+          <!-- ============================== SYMBOL ============================== -->
+          @case ('symbol') {
+            <p class="text-[0.8125rem] text-muted">
+              {{
+                t(
+                  'How every {0} of this layer is drawn. Classes and rules (next tab) can change the colour for some of them.',
+                  geometry() === 'POINT'
+                    ? t('point')
+                    : geometry() === 'LINE'
+                      ? t('line')
+                      : t('area')
+                )
+              }}
+            </p>
+            @if (geometry() === 'POINT') {
+              <fieldset class="flex flex-col gap-1.5">
+                <legend class="mb-1.5 text-[0.8125rem] font-medium">{{ t('Shape') }}</legend>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (shape of shapes; track shape) {
+                    <button
+                      type="button"
+                      class="flex h-11 items-center gap-1.5 rounded-[10px] border px-2.5 text-[0.8125rem] capitalize"
+                      [class]="
+                        s.symbol.pointShape === shape
+                          ? 'border-accent bg-tint font-semibold'
+                          : 'border-line hover:bg-hover'
+                      "
+                      [attr.aria-pressed]="s.symbol.pointShape === shape"
+                      (click)="setSymbol({ pointShape: shape })"
+                    >
+                      <app-symbol-swatch
+                        [symbol]="entrySymbol({ pointShape: shape })"
+                        geometry="POINT"
+                      />
+                      {{ shape }}
+                    </button>
+                  }
+                </div>
+              </fieldset>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="point-size">{{
+                  t('Size')
+                }}</label>
+                <input
+                  id="point-size"
+                  type="range"
+                  min="2"
+                  max="30"
+                  step="0.5"
+                  class="flex-1 accent-accent"
+                  [value]="s.symbol.pointSize"
+                  (input)="setSymbol({ pointSize: +$any($event.target).value })"
+                />
+                <span class="w-12 text-right tabular-nums">{{
+                  t('{0} px', s.symbol.pointSize)
+                }}</span>
+              </div>
+            }
+            @if (geometry() !== 'LINE') {
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="fill-color">{{
+                  t('Fill colour')
+                }}</label>
+                <input
+                  id="fill-color"
+                  type="color"
+                  class="h-10 w-14 cursor-pointer rounded-lg border border-line p-0.5"
+                  [value]="s.symbol.fillColor"
+                  (input)="setSymbol({ fillColor: $any($event.target).value })"
+                />
+                <span class="font-mono text-xs text-muted">{{ s.symbol.fillColor }}</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="fill-opacity">{{
+                  t('Fill opacity')
+                }}</label>
+                <input
+                  id="fill-opacity"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  class="flex-1 accent-accent"
+                  [value]="s.symbol.fillOpacity"
+                  (input)="setSymbol({ fillOpacity: +$any($event.target).value })"
+                />
+                <span class="w-12 text-right tabular-nums"
+                  >{{ (s.symbol.fillOpacity * 100).toFixed(0) }}%</span
+                >
+              </div>
+            }
+            <div class="flex items-center gap-3">
+              <label class="w-28 text-[0.8125rem] font-medium" for="stroke-color">{{
+                geometry() === 'LINE' ? t('Line colour') : t('Outline colour')
+              }}</label>
+              <input
+                id="stroke-color"
+                type="color"
+                class="h-10 w-14 cursor-pointer rounded-lg border border-line p-0.5"
+                [value]="s.symbol.strokeColor"
+                (input)="setSymbol({ strokeColor: $any($event.target).value })"
+              />
+              <span class="font-mono text-xs text-muted">{{ s.symbol.strokeColor }}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <label class="w-28 text-[0.8125rem] font-medium" for="stroke-width">{{
+                geometry() === 'LINE' ? t('Line width') : t('Outline width')
+              }}</label>
+              <input
+                id="stroke-width"
+                type="range"
+                min="0"
+                max="12"
+                step="0.25"
+                class="flex-1 accent-accent"
+                [value]="s.symbol.strokeWidth"
+                (input)="setSymbol({ strokeWidth: +$any($event.target).value })"
+              />
+              <span class="w-12 text-right tabular-nums">{{
+                t('{0} px', s.symbol.strokeWidth)
+              }}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <label class="w-28 text-[0.8125rem] font-medium" for="stroke-opacity">{{
+                geometry() === 'LINE' ? t('Line opacity') : t('Outline opacity')
+              }}</label>
+              <input
+                id="stroke-opacity"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                class="flex-1 accent-accent"
+                [value]="s.symbol.strokeOpacity"
+                (input)="setSymbol({ strokeOpacity: +$any($event.target).value })"
+              />
+              <span class="w-12 text-right tabular-nums"
+                >{{ (s.symbol.strokeOpacity * 100).toFixed(0) }}%</span
+              >
+            </div>
+            @if (geometry() !== 'POINT') {
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="stroke-dash">{{
+                  t('Line pattern')
+                }}</label>
+                <select
+                  id="stroke-dash"
+                  class="flex-1"
+                  (change)="setSymbol({ strokeDash: $any($event.target).value })"
+                >
+                  @for (
+                    dash of [
+                      ['solid', 'Solid'],
+                      ['dash', 'Dashed'],
+                      ['dot', 'Dotted'],
+                    ];
+                    track dash[0]
+                  ) {
+                    <option [value]="dash[0]" [selected]="s.symbol.strokeDash === dash[0]">
+                      {{ dash[1] }}
+                    </option>
+                  }
+                </select>
+              </div>
+            }
+          }
+
+          <!-- ============================== CLASSIFY ============================== -->
+          @case ('classify') {
+            <fieldset class="flex flex-col gap-1.5">
+              <legend class="mb-1.5 text-[0.8125rem] font-medium">
+                {{ t('Draw the features') }}
+              </legend>
+              @for (
+                mode of [
+                  ['single', 'All the same', 'One symbol for the whole layer'],
+                  ['categorized', 'By category', 'A colour for each value of an attribute'],
+                  ['graduated', 'By number', 'Classes over a numeric attribute, light to dark'],
+                  ['rules', 'By rules', 'Your own conditions, first match wins'],
+                ];
+                track mode[0]
+              ) {
+                <label
+                  class="flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3 py-2"
+                  [class]="
+                    s.renderer.type === mode[0]
+                      ? 'border-accent bg-surface-2'
+                      : 'border-line hover:bg-surface-2'
+                  "
+                >
+                  <input
+                    type="radio"
+                    name="renderer"
+                    class="mt-1 accent-accent"
+                    [checked]="s.renderer.type === mode[0]"
+                    [disabled]="
+                      (mode[0] === 'graduated' && numericAttributes().length === 0) ||
+                      (mode[0] !== 'single' && attributes().length === 0)
+                    "
+                    (change)="setRenderer($any(mode[0]))"
+                  />
+                  <span>
+                    <span class="block font-semibold">{{ mode[1] }}</span>
+                    <span class="block text-xs text-muted">
+                      {{
+                        mode[0] === 'graduated' && numericAttributes().length === 0
+                          ? t('This layer has no numeric attribute')
+                          : mode[2]
+                      }}
+                    </span>
+                  </span>
+                </label>
+              }
+            </fieldset>
+            @if (classifying()) {
+              <p class="flex items-center gap-2 text-[0.8125rem] text-muted" role="status">
+                <span
+                  class="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent"
+                  aria-hidden="true"
+                ></span>
+                {{ t('Reading the values of the layer…') }}
+              </p>
+            }
+
+            @if (s.renderer.type === 'categorized') {
+              @let r = s.renderer;
+              <div class="flex flex-wrap gap-3">
+                <div class="flex min-w-[min(10rem,100%)] flex-1 flex-col gap-1">
+                  <label class="text-[0.8125rem] font-medium" for="cat-attribute">{{
+                    t('Attribute')
+                  }}</label>
+                  <select id="cat-attribute" (change)="categorize($any($event.target).value)">
+                    @for (attribute of attributes(); track attribute.name) {
+                      <option [value]="attribute.name" [selected]="attribute.name === r.attribute">
+                        {{
+                          t('{0} ({1} values)', attribute.name, formatNumber(attribute.distinct))
+                        }}
+                      </option>
+                    }
+                  </select>
+                </div>
+                <div class="flex min-w-32 flex-col gap-1">
+                  <label class="text-[0.8125rem] font-medium" for="cat-palette">{{
+                    t('Colours')
+                  }}</label>
+                  <select id="cat-palette" (change)="recolorCategories(+$any($event.target).value)">
+                    @for (palette of palettes; track palette.name) {
+                      <option [value]="$index" [selected]="$index === paletteIndex()">
+                        {{ palette.name }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              </div>
+              <ul class="flex flex-col gap-1.5">
+                @for (category of r.categories; track $index) {
+                  <li class="flex items-center gap-2">
+                    <input
+                      type="color"
+                      class="h-9 w-11 flex-none cursor-pointer rounded-lg border border-line p-0.5"
+                      [attr.aria-label]="t('Colour of {0}', category.value)"
+                      [value]="category.symbol[colorKey()] ?? s.symbol[colorKey()]"
+                      (input)="setEntryColor('categorized', $index, $any($event.target).value)"
+                    />
+                    <input
+                      class="h-9 min-w-0 flex-1 rounded-lg border border-control px-2.5 text-[0.8125rem]"
+                      maxlength="120"
+                      [attr.aria-label]="t('Legend text for {0}', category.value)"
+                      [value]="category.label"
+                      (input)="setCategory($index, { label: $any($event.target).value })"
+                    />
+                    <button
+                      type="button"
+                      class="flex size-9 flex-none items-center justify-center rounded-lg text-lg hover:bg-hover"
+                      [attr.aria-label]="t('Remove the category {0}', category.value)"
+                      (click)="removeCategory($index)"
+                    >
+                      ×
+                    </button>
+                  </li>
+                }
+              </ul>
+              <p class="text-xs text-muted">
+                {{
+                  t(
+                    'Features with any other value are drawn with the layer\'s own symbol, as "Other".'
+                  )
+                }}
+              </p>
+            }
+
+            @if (s.renderer.type === 'graduated') {
+              @let r = s.renderer;
+              <div class="flex flex-wrap gap-3">
+                <div class="flex min-w-[min(10rem,100%)] flex-[2_1_160px] flex-col gap-1">
+                  <label class="text-[0.8125rem] font-medium" for="grad-attribute">{{
+                    t('Numeric attribute')
+                  }}</label>
+                  <select
+                    id="grad-attribute"
+                    (change)="
+                      graduate(
+                        $any($event.target).value,
+                        r.method === 'manual' ? 'quantile' : r.method,
+                        r.classes.length
+                      )
+                    "
+                  >
+                    @for (attribute of numericAttributes(); track attribute.name) {
+                      <option [value]="attribute.name" [selected]="attribute.name === r.attribute">
+                        {{
+                          t(
+                            '{0} ({1} to {2})',
+                            attribute.name,
+                            formatNumber(attribute.min ?? 0),
+                            formatNumber(attribute.max ?? 0)
+                          )
+                        }}
+                      </option>
+                    }
+                  </select>
+                </div>
+                <div class="flex min-w-[min(9rem,100%)] flex-[1_1_140px] flex-col gap-1">
+                  <label class="text-[0.8125rem] font-medium" for="grad-method">{{
+                    t('Classes by')
+                  }}</label>
+                  <select
+                    id="grad-method"
+                    (change)="graduate(r.attribute, $any($event.target).value, r.classes.length)"
+                  >
+                    <option value="quantile" [selected]="r.method === 'quantile'">
+                      {{ t('Equal count') }}
+                    </option>
+                    <option value="equal" [selected]="r.method === 'equal'">
+                      {{ t('Equal interval') }}
+                    </option>
+                    <option value="manual" [selected]="r.method === 'manual'">
+                      {{ t('My own limits') }}
+                    </option>
+                  </select>
+                </div>
+                <div class="flex w-24 flex-col gap-1">
+                  <label class="text-[0.8125rem] font-medium" for="grad-count">{{
+                    t('Classes')
+                  }}</label>
+                  <select
+                    id="grad-count"
+                    (change)="
+                      graduate(
+                        r.attribute,
+                        r.method === 'manual' ? 'quantile' : r.method,
+                        +$any($event.target).value
+                      )
+                    "
+                  >
+                    @for (count of [2, 3, 4, 5, 6, 7, 8, 9, 10]; track count) {
+                      <option [value]="count" [selected]="count === r.classes.length">
+                        {{ count }}
+                      </option>
+                    }
+                  </select>
+                </div>
+                <div class="flex min-w-[min(9rem,100%)] flex-1 flex-col gap-1">
+                  <label class="text-[0.8125rem] font-medium" for="grad-ramp">{{
+                    t('Colours')
+                  }}</label>
+                  <select id="grad-ramp" (change)="recolorClasses(+$any($event.target).value)">
+                    @for (ramp of ramps; track ramp.name) {
+                      <option [value]="$index" [selected]="$index === rampIndex()">
+                        {{ ramp.name }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              </div>
+              <ul class="flex flex-col gap-1.5">
+                @for (range of r.classes; track $index) {
+                  <li class="flex flex-wrap items-center gap-2">
+                    <input
+                      type="color"
+                      class="h-9 w-11 flex-none cursor-pointer rounded-lg border border-line p-0.5"
+                      [attr.aria-label]="t('Colour of class {0}', $index + 1)"
+                      [value]="range.symbol[colorKey()] ?? s.symbol[colorKey()]"
+                      (input)="setEntryColor('graduated', $index, $any($event.target).value)"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      class="h-9 w-24 rounded-lg border border-control px-2 text-[0.8125rem]"
+                      [attr.aria-label]="t('Class {0} from', $index + 1)"
+                      [value]="range.min"
+                      (change)="setClass($index, { min: +$any($event.target).value })"
+                    />
+                    <span class="text-muted">{{ t('to') }}</span>
+                    <input
+                      type="number"
+                      step="any"
+                      class="h-9 w-24 rounded-lg border border-control px-2 text-[0.8125rem]"
+                      [attr.aria-label]="t('Class {0} to', $index + 1)"
+                      [value]="range.max"
+                      (change)="setClass($index, { max: +$any($event.target).value })"
+                    />
+                    <input
+                      class="h-9 min-w-24 flex-1 rounded-lg border border-control px-2.5 text-[0.8125rem]"
+                      maxlength="120"
+                      [attr.aria-label]="t('Legend text of class {0}', $index + 1)"
+                      [value]="range.label"
+                      (input)="setClass($index, { label: $any($event.target).value })"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (s.renderer.type === 'rules') {
+              @let r = s.renderer;
+              <ul class="flex flex-col gap-3">
+                @for (rule of r.rules; track $index; let ruleIndex = $index) {
+                  <li class="flex flex-col gap-2 rounded-[10px] border border-line p-3">
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="color"
+                        class="h-9 w-11 flex-none cursor-pointer rounded-lg border border-line p-0.5"
+                        [attr.aria-label]="t('Colour of rule {0}', ruleIndex + 1)"
+                        [value]="rule.symbol[colorKey()] ?? s.symbol[colorKey()]"
+                        (input)="setEntryColor('rules', ruleIndex, $any($event.target).value)"
+                      />
+                      <input
+                        class="h-9 min-w-0 flex-1 rounded-lg border border-control px-2.5 text-[0.8125rem] font-semibold"
+                        maxlength="120"
+                        [attr.aria-label]="t('Name of rule {0}', ruleIndex + 1)"
+                        [value]="rule.label"
+                        (input)="setRule(ruleIndex, { label: $any($event.target).value })"
+                      />
+                      <button
+                        type="button"
+                        class="flex size-8 items-center justify-center rounded-lg hover:bg-hover disabled:opacity-35"
+                        [disabled]="$first"
+                        [attr.aria-label]="t('Check rule {0} earlier', ruleIndex + 1)"
+                        (click)="moveRule(ruleIndex, -1)"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        class="flex size-8 items-center justify-center rounded-lg hover:bg-hover disabled:opacity-35"
+                        [disabled]="$last"
+                        [attr.aria-label]="t('Check rule {0} later', ruleIndex + 1)"
+                        (click)="moveRule(ruleIndex, 1)"
+                      >
+                        ▼
+                      </button>
+                      <button
+                        type="button"
+                        class="flex size-8 items-center justify-center rounded-lg text-lg hover:bg-hover"
+                        [attr.aria-label]="t('Remove rule {0}', ruleIndex + 1)"
+                        (click)="removeRule(ruleIndex)"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    @if (rule.conditions.length > 1) {
+                      <div class="flex items-center gap-2 text-[0.8125rem]">
+                        <label [for]="'match-' + ruleIndex">{{ t('Applies when') }}</label>
+                        <select
+                          class="!h-9 !min-h-9 !text-[0.8125rem]"
+                          [id]="'match-' + ruleIndex"
+                          (change)="setRule(ruleIndex, { match: $any($event.target).value })"
+                        >
+                          <option value="all" [selected]="rule.match === 'all'">
+                            {{ t('all conditions hold') }}
+                          </option>
+                          <option value="any" [selected]="rule.match === 'any'">
+                            {{ t('any condition holds') }}
+                          </option>
+                        </select>
+                      </div>
+                    }
+                    @for (condition of rule.conditions; track $index; let conditionIndex = $index) {
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <select
+                          class="!h-9 !min-h-9 min-w-28 flex-1 !text-[0.8125rem]"
+                          [attr.aria-label]="t('Attribute of condition {0}', conditionIndex + 1)"
+                          (change)="
+                            setCondition(ruleIndex, conditionIndex, {
+                              attribute: $any($event.target).value,
+                            })
+                          "
+                        >
+                          @for (attribute of attributes(); track attribute.name) {
+                            <option
+                              [value]="attribute.name"
+                              [selected]="attribute.name === condition.attribute"
+                            >
+                              {{ attribute.name }}
+                            </option>
+                          }
+                        </select>
+                        <select
+                          class="!h-9 !min-h-9 !text-[0.8125rem]"
+                          [attr.aria-label]="t('Comparison of condition {0}', conditionIndex + 1)"
+                          (change)="
+                            setCondition(ruleIndex, conditionIndex, {
+                              op: $any($event.target).value,
+                            })
+                          "
+                        >
+                          @for (op of opsFor(condition.attribute); track op.op) {
+                            <option [value]="op.op" [selected]="op.op === condition.op">
+                              {{ t.any(op.label) }}
+                            </option>
+                          }
+                        </select>
+                        @if (needsValue(condition.op)) {
+                          <input
+                            class="h-9 w-28 flex-1 rounded-lg border border-control px-2.5 text-[0.8125rem]"
+                            maxlength="500"
+                            [attr.aria-label]="t('Value of condition {0}', conditionIndex + 1)"
+                            [value]="condition.value ?? ''"
+                            (change)="
+                              setCondition(ruleIndex, conditionIndex, {
+                                value: $any($event.target).value,
+                              })
+                            "
+                          />
+                        }
+                        <button
+                          type="button"
+                          class="flex size-8 items-center justify-center rounded-lg text-lg hover:bg-hover disabled:opacity-35"
+                          [disabled]="rule.conditions.length === 1"
+                          [attr.aria-label]="t('Remove this condition')"
+                          (click)="removeCondition(ruleIndex, conditionIndex)"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    }
+                    <button
+                      type="button"
+                      class="self-start rounded-md px-2 py-1 text-[0.8125rem] font-medium text-accent-ink hover:bg-tint"
+                      (click)="addCondition(ruleIndex)"
+                    >
+                      {{ t('Add a condition') }}
+                    </button>
+                  </li>
+                }
+              </ul>
+              <button type="button" class="btn-sm self-start" (click)="addRule()">
+                {{ t('Add a rule') }}
+              </button>
+              <p class="text-xs text-muted">
+                {{
+                  t(
+                    "A feature takes the colour of the first rule it matches. Features that match none keep the layer's own symbol."
+                  )
+                }}
+              </p>
+            }
+          }
+
+          <!-- ============================== LABELS ============================== -->
+          @case ('labels') {
+            <label class="flex cursor-pointer items-center gap-2.5 font-semibold">
+              <input
+                type="checkbox"
+                class="size-[18px] accent-accent"
+                [checked]="s.label.enabled"
+                [disabled]="attributes().length === 0"
+                (change)="setLabel({ enabled: $any($event.target).checked })"
+              />
+              {{ t('Show labels') }}
+            </label>
+            @if (attributes().length === 0) {
+              <p class="text-[0.8125rem] text-muted">
+                {{ t('This layer has no attributes to label with.') }}
+              </p>
+            }
+            @if (s.label.enabled) {
+              <div class="flex flex-col gap-1">
+                <label class="text-[0.8125rem] font-medium" for="label-attribute">{{
+                  t('Text from the attribute')
+                }}</label>
+                <select
+                  id="label-attribute"
+                  (change)="setLabel({ attribute: $any($event.target).value })"
+                >
+                  @for (attribute of attributes(); track attribute.name) {
+                    <option
+                      [value]="attribute.name"
+                      [selected]="attribute.name === s.label.attribute"
+                    >
+                      {{ attribute.name }}
+                    </option>
+                  }
+                </select>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-[0.8125rem] font-medium" for="label-placement">{{
+                  t('Placement')
+                }}</label>
+                <select
+                  id="label-placement"
+                  (change)="setLabel({ placement: $any($event.target).value })"
+                >
+                  @for (placement of placements(); track placement.value) {
+                    <option
+                      [value]="placement.value"
+                      [selected]="placement.value === s.label.placement"
+                    >
+                      {{ t.any(placement.label) }}
+                    </option>
+                  }
+                </select>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="label-size">{{
+                  t('Size')
+                }}</label>
+                <input
+                  id="label-size"
+                  type="range"
+                  min="8"
+                  max="32"
+                  step="1"
+                  class="flex-1 accent-accent"
+                  [value]="s.label.size"
+                  (input)="setLabel({ size: +$any($event.target).value })"
+                />
+                <span class="w-12 text-right tabular-nums">{{ t('{0} px', s.label.size) }}</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="label-color">{{
+                  t('Colour')
+                }}</label>
+                <input
+                  id="label-color"
+                  type="color"
+                  class="h-10 w-14 cursor-pointer rounded-lg border border-line p-0.5"
+                  [value]="s.label.color"
+                  (input)="setLabel({ color: $any($event.target).value })"
+                />
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="label-halo">{{
+                  t('Outline colour')
+                }}</label>
+                <input
+                  id="label-halo"
+                  type="color"
+                  class="h-10 w-14 cursor-pointer rounded-lg border border-line p-0.5"
+                  [value]="s.label.haloColor"
+                  (input)="setLabel({ haloColor: $any($event.target).value })"
+                />
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="label-halo-width">{{
+                  t('Outline width')
+                }}</label>
+                <input
+                  id="label-halo-width"
+                  type="range"
+                  min="0"
+                  max="4"
+                  step="0.25"
+                  class="flex-1 accent-accent"
+                  [value]="s.label.haloWidth"
+                  (input)="setLabel({ haloWidth: +$any($event.target).value })"
+                />
+                <span class="w-12 text-right tabular-nums">{{
+                  t('{0} px', s.label.haloWidth)
+                }}</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="label-min">{{
+                  t('Show from zoom')
+                }}</label>
+                <input
+                  id="label-min"
+                  type="range"
+                  min="0"
+                  max="22"
+                  step="1"
+                  class="flex-1 accent-accent"
+                  [value]="s.label.minZoom"
+                  (input)="
+                    setLabel({
+                      minZoom: +$any($event.target).value,
+                      maxZoom:
+                        s.label.maxZoom < +$any($event.target).value
+                          ? +$any($event.target).value
+                          : s.label.maxZoom,
+                    })
+                  "
+                />
+                <span class="w-12 text-right tabular-nums">{{ s.label.minZoom }}</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="w-28 text-[0.8125rem] font-medium" for="label-max">{{
+                  t('Show up to zoom')
+                }}</label>
+                <input
+                  id="label-max"
+                  type="range"
+                  min="0"
+                  max="24"
+                  step="1"
+                  class="flex-1 accent-accent"
+                  [value]="s.label.maxZoom"
+                  (input)="
+                    setLabel({
+                      maxZoom: +$any($event.target).value,
+                      minZoom:
+                        s.label.minZoom > +$any($event.target).value
+                          ? +$any($event.target).value
+                          : s.label.minZoom,
+                    })
+                  "
+                />
+                <span class="w-12 text-right tabular-nums">{{ s.label.maxZoom }}</span>
+              </div>
+              <label class="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  class="size-[18px] accent-accent"
+                  [checked]="s.label.allowOverlap"
+                  (change)="setLabel({ allowOverlap: $any($event.target).checked })"
+                />
+                {{ t('Show every label, even where they overlap') }}
+              </label>
+            }
+          }
+
+          <!-- ============================== VISIBILITY ============================== -->
+          @case ('visibility') {
+            <label class="flex cursor-pointer items-center gap-2.5 font-semibold">
+              <input
+                type="checkbox"
+                class="size-[18px] accent-accent"
+                [checked]="s.visible"
+                (change)="setStyle({ visible: $any($event.target).checked })"
+              />
+              {{ t('Shown on the map when it opens') }}
+            </label>
+            <p class="-mt-2 text-xs text-muted">
+              {{
+                t('Each person can still switch the layer on and off for themselves on the map.')
+              }}
+            </p>
+            <div class="flex items-center gap-3">
+              <label class="w-28 text-[0.8125rem] font-medium" for="layer-opacity">{{
+                t('Layer opacity')
+              }}</label>
+              <input
+                id="layer-opacity"
+                type="range"
+                min="0.05"
+                max="1"
+                step="0.05"
+                class="flex-1 accent-accent"
+                [value]="s.opacity"
+                (input)="setStyle({ opacity: +$any($event.target).value })"
+              />
+              <span class="w-12 text-right tabular-nums">{{ (s.opacity * 100).toFixed(0) }}%</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <label class="w-28 text-[0.8125rem] font-medium" for="layer-min">{{
+                t('Show from zoom')
+              }}</label>
+              <input
+                id="layer-min"
+                type="range"
+                min="0"
+                max="22"
+                step="1"
+                class="flex-1 accent-accent"
+                [value]="s.minZoom"
+                (input)="
+                  setStyle({
+                    minZoom: +$any($event.target).value,
+                    maxZoom:
+                      s.maxZoom < +$any($event.target).value
+                        ? +$any($event.target).value
+                        : s.maxZoom,
+                  })
+                "
+              />
+              <span class="w-12 text-right tabular-nums">{{ s.minZoom }}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <label class="w-28 text-[0.8125rem] font-medium" for="layer-max">{{
+                t('Show up to zoom')
+              }}</label>
+              <input
+                id="layer-max"
+                type="range"
+                min="0"
+                max="24"
+                step="1"
+                class="flex-1 accent-accent"
+                [value]="s.maxZoom"
+                (input)="
+                  setStyle({
+                    maxZoom: +$any($event.target).value,
+                    minZoom:
+                      s.minZoom > +$any($event.target).value
+                        ? +$any($event.target).value
+                        : s.minZoom,
+                  })
+                "
+              />
+              <span class="w-12 text-right tabular-nums">{{ s.maxZoom }}</span>
+            </div>
+            <p class="text-xs text-muted">
+              {{ t('Zoom 5 shows a state, 10 a district, 14 a village, 18 a building.') }}
+            </p>
+
+            @if (geometry() === 'POLYGON') {
+              <div class="mt-2 flex flex-col gap-3 border-t border-line pt-4">
+                <label class="flex cursor-pointer items-center gap-2.5 font-semibold">
+                  <input
+                    type="checkbox"
+                    class="size-[18px] accent-accent"
+                    [checked]="s.extrusion.enabled"
+                    (change)="setExtrusion({ enabled: $any($event.target).checked })"
+                  />
+                  {{ t('Raise the areas in the 3D view') }}
+                </label>
+                @if (s.extrusion.enabled) {
+                  <div class="flex flex-col gap-1">
+                    <label class="text-[0.8125rem] font-medium" for="extrude-attribute">{{
+                      t('Height from')
+                    }}</label>
+                    <select
+                      id="extrude-attribute"
+                      (change)="setExtrusion({ attribute: $any($event.target).value || null })"
+                    >
+                      <option value="" [selected]="s.extrusion.attribute === null">
+                        {{ t('A fixed height') }}
+                      </option>
+                      @for (attribute of numericAttributes(); track attribute.name) {
+                        <option
+                          [value]="attribute.name"
+                          [selected]="attribute.name === s.extrusion.attribute"
+                        >
+                          {{ attribute.name }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  @if (s.extrusion.attribute) {
+                    <div class="flex items-center gap-3">
+                      <label class="w-28 text-[0.8125rem] font-medium" for="extrude-factor">{{
+                        t('Metres per unit')
+                      }}</label>
+                      <input
+                        id="extrude-factor"
+                        type="number"
+                        min="0.001"
+                        max="10000"
+                        step="any"
+                        class="text-input w-32"
+                        [value]="s.extrusion.factor"
+                        (change)="setExtrusion({ factor: +$any($event.target).value || 1 })"
+                      />
+                    </div>
+                  } @else {
+                    <div class="flex items-center gap-3">
+                      <label class="w-28 text-[0.8125rem] font-medium" for="extrude-height">{{
+                        t('Height (m)')
+                      }}</label>
+                      <input
+                        id="extrude-height"
+                        type="number"
+                        min="0"
+                        max="10000"
+                        step="any"
+                        class="text-input w-32"
+                        [value]="s.extrusion.height"
+                        (change)="setExtrusion({ height: +$any($event.target).value || 0 })"
+                      />
+                    </div>
+                  }
+                }
+              </div>
+            }
+          }
+        }
+      </div>
+
+      @if (error()) {
+        <p
+          class="border-t border-line bg-danger-soft px-4 py-2.5 text-[0.8125rem] font-medium text-danger"
+          role="alert"
+        >
+          {{ t.any(error()) }}
+        </p>
+      }
+      @if (notice()) {
+        <p
+          class="border-t border-line bg-good-soft px-4 py-2.5 text-[0.8125rem] font-medium text-good"
+          role="status"
+        >
+          {{ t.any(notice()) }}
+        </p>
+      }
+      <div class="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
+        <button type="button" class="btn-primary" [disabled]="!dirty() || busy()" (click)="save()">
+          {{ busy() ? t('Saving…') : t('Save style') }}
+        </button>
+        <button type="button" class="btn-sm" [disabled]="!dirty() || busy()" (click)="revert()">
+          {{ t('Discard changes') }}
+        </button>
+        <span class="flex-1"></span>
+        <button type="button" class="btn-sm" [disabled]="busy()" (click)="askReset()">
+          {{ t('Reset to default') }}
+        </button>
+      </div>
+    }
+  </section>
+
+  <!-- Live map -->
+  <div class="relative min-h-[60vh] min-w-0 flex-1">
+    <div class="absolute inset-0">
+      <div
+        #map
+        class="h-full w-full"
+        role="application"
+        [attr.aria-label]="t('The layer drawn with the style being edited')"
+      ></div>
+    </div>
+    @if (style(); as s) {
+      <div
+        class="absolute top-3 left-3 flex max-h-[70%] w-60 flex-col gap-1.5 overflow-y-auto rounded-[12px] border border-line bg-surface/95 p-3 text-xs shadow-sm"
+        [attr.aria-label]="t('Legend')"
+      >
+        <span class="font-display text-sm font-semibold">{{ layer()?.name }}</span>
+        @if (key().title) {
+          <span class="font-semibold text-muted">{{ key().title }}</span>
+        }
+        @for (entry of key().entries; track $index) {
+          <span class="flex items-center gap-2">
+            <app-symbol-swatch [symbol]="entry.symbol" [geometry]="geometry()" />
+            <span class="min-w-0 break-words">{{ entry.label || t('All features') }}</span>
+          </span>
+        }
+        @if (dirty()) {
+          <span class="mt-1 rounded-md bg-warn-soft px-2 py-1 font-medium text-warn">{{
+            t('Not saved yet')
+          }}</span>
+        }
+      </div>
+      <button
+        type="button"
+        class="map-btn absolute top-3 right-3 !w-auto px-3 text-[0.8125rem] font-semibold"
+        (click)="zoomToLayer()"
+      >
+        {{ t('Zoom to layer') }}
+      </button>
+    }
+  </div>
+</div>
+
+<dialog
+  #resetDialog
+  class="m-auto w-[min(460px,92vw)] rounded-[14px] p-0"
+  aria-labelledby="reset-title"
+>
+  <app-dialog-close />
+  <div class="flex flex-col gap-4 p-5">
+    <h2 id="reset-title" class="font-display text-lg font-semibold">
+      {{ t('Reset the style of {0}?', layer()?.name) }}
+    </h2>
+    <p class="text-sm">
+      {{
+        t(
+          'The layer goes back to the plain style it had when it was uploaded: one symbol, no classes, no labels. This is saved at once and everyone sees it.'
+        )
+      }}
+    </p>
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn-sm" (click)="resetDialog.close()">
+        {{ t('Keep the style') }}
+      </button>
+      <button type="button" class="btn-primary" [disabled]="busy()" (click)="reset()">
+        {{ t('Reset to default') }}
+      </button>
+    </div>
+  </div>
+</dialog>

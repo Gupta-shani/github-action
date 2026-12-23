@@ -1,0 +1,369 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('My profile')"
+    [sub]="
+      t(
+        'Your photo and details. Your username, employee code and roles are set by an administrator.'
+      )
+    "
+  />
+
+  @if (loadError()) {
+    <p class="notice notice-error" role="alert">{{ t.any(loadError()) }}</p>
+  }
+
+  @if (profile(); as p) {
+    <div class="grid items-start gap-5 laptop-s:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <!-- Photo and what only an administrator changes -->
+      <section class="panel flex flex-col gap-4" [attr.aria-label]="t('Photo')">
+        <div class="flex flex-col items-center gap-3 text-center">
+          @if (photoUrl(); as url) {
+            <img
+              class="size-28 rounded-full object-cover shadow-[0_0_0_3px_var(--color-line)]"
+              [src]="url"
+              [alt]="t('Photo of {0}', p.fullName)"
+              width="112"
+              height="112"
+            />
+          } @else {
+            <span
+              class="flex size-28 items-center justify-center rounded-full bg-sidebar-active text-3xl font-semibold text-white"
+              role="img"
+              [attr.aria-label]="t('No photo yet')"
+              >{{ initials() }}</span
+            >
+          }
+          <div class="flex flex-col gap-0.5">
+            <span class="text-base font-semibold">{{ p.fullName }}</span>
+            <span class="text-[0.8125rem] text-muted">{{ p.designation ?? '' }}</span>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button type="button" class="btn-sm" [disabled]="photoBusy()" (click)="picker.click()">
+              {{ p.photo ? t('Change photo') : t('Upload photo') }}
+            </button>
+            @if (p.photo) {
+              <button
+                type="button"
+                class="btn-sm btn-sm-danger"
+                [disabled]="photoBusy()"
+                (click)="removePhoto()"
+              >
+                {{ t('Remove photo') }}
+              </button>
+            }
+          </div>
+          <input
+            #picker
+            id="profile-photo-file"
+            type="file"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            accept="image/jpeg,image/png,image/webp"
+            (change)="pickPhoto(picker)"
+          />
+          <p class="text-xs text-muted">{{ t('JPEG, PNG or WebP, up to 2 MB.') }}</p>
+          @if (photoBusy()) {
+            <p class="text-[0.8125rem] text-muted" role="status">{{ t('Saving…') }}</p>
+          }
+          @if (photoMessage()) {
+            <p class="notice notice-ok w-full text-left" role="status">
+              {{ t.any(photoMessage()) }}
+            </p>
+          }
+          @if (photoError()) {
+            <p class="field-error" role="alert">{{ t.any(photoError()) }}</p>
+          }
+        </div>
+
+        <dl class="flex flex-col gap-3 border-t border-line pt-4 text-[0.8125rem]">
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-label">{{ t('Username') }}</dt>
+            <dd class="font-medium break-all">{{ p.username }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-label">{{ t('Employee code') }}</dt>
+            <dd class="font-medium">{{ p.employeeCode ?? '–' }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-label">{{ t('Roles') }}</dt>
+            <dd>
+              @for (role of p.roles; track $index) {
+                <span class="block font-medium"
+                  >{{ role.roleName }} ·
+                  <span class="font-normal text-muted">{{
+                    role.nodeName ?? t('All places')
+                  }}</span></span
+                >
+              } @empty {
+                –
+              }
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <div class="flex flex-col gap-5">
+        <!-- Details -->
+        <section class="panel flex flex-col gap-4" [attr.aria-labelledby]="'profile-details-title'">
+          <h2 id="profile-details-title" class="panel-title">{{ t('Details') }}</h2>
+          <app-problem-list [problems]="details.shown()" />
+          @if (detailsError()) {
+            <p class="field-error" role="alert">{{ t.any(detailsError()) }}</p>
+          }
+          @if (detailsSaved()) {
+            <p class="notice notice-ok" role="status">{{ t.any(detailsSaved()) }}</p>
+          }
+          <div class="grid gap-4 tablet:grid-cols-2">
+            <div class="flex flex-col gap-1 tablet:col-span-2">
+              <label class="text-[0.8125rem] font-medium" for="profile-name"
+                >{{ t('Full name') }} *</label
+              >
+              <input
+                id="profile-name"
+                class="text-input"
+                maxlength="100"
+                autocomplete="name"
+                required
+                aria-describedby="profile-name-problem"
+                [class.is-invalid]="details.at('profile-name')"
+                [attr.aria-invalid]="!!details.at('profile-name')"
+                [value]="fullName()"
+                (input)="fullName.set($any($event.target).value)"
+              />
+              @if (details.at('profile-name'); as message) {
+                <span id="profile-name-problem" class="text-xs text-danger">{{
+                  t.any(message)
+                }}</span>
+              }
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[0.8125rem] font-medium" for="profile-email">{{
+                t('Email (optional)')
+              }}</label>
+              <input
+                id="profile-email"
+                class="text-input"
+                type="email"
+                maxlength="254"
+                autocomplete="email"
+                aria-describedby="profile-email-problem"
+                [class.is-invalid]="details.at('profile-email')"
+                [attr.aria-invalid]="!!details.at('profile-email')"
+                [value]="email()"
+                (input)="email.set($any($event.target).value)"
+              />
+              @if (details.at('profile-email'); as message) {
+                <span id="profile-email-problem" class="text-xs text-danger">{{
+                  t.any(message)
+                }}</span>
+              }
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[0.8125rem] font-medium" for="profile-designation"
+                >{{ t('Designation') }} *</label
+              >
+              <input
+                id="profile-designation"
+                class="text-input"
+                maxlength="100"
+                autocomplete="organization-title"
+                required
+                aria-describedby="profile-designation-problem"
+                [class.is-invalid]="details.at('profile-designation')"
+                [attr.aria-invalid]="!!details.at('profile-designation')"
+                [value]="designation()"
+                (input)="designation.set($any($event.target).value)"
+              />
+              @if (details.at('profile-designation'); as message) {
+                <span id="profile-designation-problem" class="text-xs text-danger">{{
+                  t.any(message)
+                }}</span>
+              }
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              class="btn-sm"
+              [disabled]="!detailsChanged() || savingDetails()"
+              (click)="undoDetails()"
+            >
+              {{ t('Undo changes') }}
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="!detailsChanged() || savingDetails()"
+              (click)="saveDetails()"
+            >
+              {{ savingDetails() ? t('Saving…') : t('Save details') }}
+            </button>
+          </div>
+        </section>
+
+        <!-- Mobile number -->
+        <section class="panel flex flex-col gap-4" [attr.aria-labelledby]="'profile-mobile-title'">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+              <h2 id="profile-mobile-title" class="panel-title">{{ t('Mobile number') }}</h2>
+              <p class="text-[0.8125rem] text-muted">
+                {{
+                  t('OTPs for a password change or a forgotten password are sent to this number.')
+                }}
+              </p>
+            </div>
+            @if (mobileStep() === 'closed') {
+              <button type="button" class="btn-sm" (click)="startMobile()">
+                {{ t('Change mobile number') }}
+              </button>
+            }
+          </div>
+          <p class="text-base font-semibold tabular-nums">{{ p.mobile ?? '–' }}</p>
+          @if (mobileSaved()) {
+            <p class="notice notice-ok" role="status">{{ t.any(mobileSaved()) }}</p>
+          }
+
+          @if (mobileStep() !== 'closed') {
+            <div class="flex flex-col gap-4 rounded-[12px] border border-line p-4">
+              <app-problem-list [problems]="mobile.shown()" />
+              @if (mobileError()) {
+                <p class="field-error" role="alert">{{ t.any(mobileError()) }}</p>
+              }
+              @if (mobileStep() === 'request') {
+                <div class="grid gap-4 tablet:grid-cols-2">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-[0.8125rem] font-medium" for="profile-new-mobile"
+                      >{{ t('New mobile number') }} *</label
+                    >
+                    <input
+                      id="profile-new-mobile"
+                      class="text-input"
+                      type="tel"
+                      inputmode="tel"
+                      maxlength="20"
+                      autocomplete="tel"
+                      aria-describedby="profile-new-mobile-problem"
+                      [class.is-invalid]="mobile.at('profile-new-mobile')"
+                      [attr.aria-invalid]="!!mobile.at('profile-new-mobile')"
+                      [value]="newMobile()"
+                      (input)="newMobile.set($any($event.target).value)"
+                    />
+                    @if (mobile.at('profile-new-mobile'); as message) {
+                      <span id="profile-new-mobile-problem" class="text-xs text-danger">{{
+                        t.any(message)
+                      }}</span>
+                    }
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-[0.8125rem] font-medium" for="profile-password"
+                      >{{ t('Current password') }} *</label
+                    >
+                    <input
+                      id="profile-password"
+                      class="text-input"
+                      type="password"
+                      maxlength="64"
+                      autocomplete="current-password"
+                      aria-describedby="profile-password-problem"
+                      [class.is-invalid]="mobile.at('profile-password')"
+                      [attr.aria-invalid]="!!mobile.at('profile-password')"
+                      [value]="password()"
+                      (input)="password.set($any($event.target).value)"
+                      (keydown.enter)="sendOtp()"
+                    />
+                    @if (mobile.at('profile-password'); as message) {
+                      <span id="profile-password-problem" class="text-xs text-danger">{{
+                        t.any(message)
+                      }}</span>
+                    }
+                  </div>
+                </div>
+                <p class="text-xs text-muted">
+                  {{
+                    t(
+                      'An OTP is sent to the new number. The number is changed only after you enter it.'
+                    )
+                  }}
+                </p>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    class="btn-sm"
+                    [disabled]="mobileBusy()"
+                    (click)="cancelMobile()"
+                  >
+                    {{ t('Cancel') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    [disabled]="mobileBusy()"
+                    (click)="sendOtp()"
+                  >
+                    {{ mobileBusy() ? t('Sending…') : t('Send OTP') }}
+                  </button>
+                </div>
+              } @else {
+                <p class="text-[0.8125rem]" role="status">
+                  {{ t('An OTP was sent to {0}. Enter it within 5 minutes.', mobileHint()) }}
+                </p>
+                <div class="flex max-w-xs flex-col gap-1">
+                  <label class="text-[0.8125rem] font-medium" for="profile-otp"
+                    >{{ t('OTP') }} *</label
+                  >
+                  <input
+                    id="profile-otp"
+                    class="text-input tracking-[0.3em] tabular-nums"
+                    inputmode="numeric"
+                    maxlength="6"
+                    autocomplete="one-time-code"
+                    aria-describedby="profile-otp-problem"
+                    [class.is-invalid]="mobile.at('profile-otp')"
+                    [attr.aria-invalid]="!!mobile.at('profile-otp')"
+                    [value]="otp()"
+                    (input)="otp.set($any($event.target).value)"
+                    (keydown.enter)="confirmMobile()"
+                  />
+                  @if (mobile.at('profile-otp'); as message) {
+                    <span id="profile-otp-problem" class="text-xs text-danger">{{
+                      t.any(message)
+                    }}</span>
+                  }
+                </div>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    class="btn-sm"
+                    [disabled]="mobileBusy()"
+                    (click)="cancelMobile()"
+                  >
+                    {{ t('Cancel') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sm"
+                    [disabled]="mobileBusy()"
+                    (click)="sendOtp()"
+                  >
+                    {{ t('Send again') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    [disabled]="mobileBusy()"
+                    (click)="confirmMobile()"
+                  >
+                    {{ mobileBusy() ? t('Checking…') : t('Confirm') }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    </div>
+  } @else if (!loadError()) {
+    <p class="text-[0.8125rem] text-muted" role="status">{{ t('Loading…') }}</p>
+  }
+</div>

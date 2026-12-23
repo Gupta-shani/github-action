@@ -1,0 +1,232 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Portal branding')"
+    [sub]="
+      t(
+        'The logo and names every page shows, and the picture behind the sign-in page. Empty boxes use the built-in ones.'
+      )
+    "
+  />
+
+  <div class="grid items-start gap-5 laptop-s:grid-cols-2">
+    <section class="panel flex flex-col gap-4" aria-labelledby="brand-names-title">
+      <h2 id="brand-names-title" class="panel-title">{{ t('Names') }}</h2>
+      <app-problem-list [problems]="names.shown()" />
+      @if (namesError()) {
+        <p class="field-error" role="alert">{{ t.any(namesError()) }}</p>
+      }
+      @if (namesSaved()) {
+        <p class="notice notice-ok" role="status">{{ t.any(namesSaved()) }}</p>
+      }
+      <div class="grid gap-4 tablet:grid-cols-2">
+        <div class="flex flex-col gap-1">
+          <label class="text-[0.8125rem] font-medium" for="brand-portal">{{
+            t('Portal name')
+          }}</label>
+          <input
+            id="brand-portal"
+            class="text-input"
+            maxlength="80"
+            aria-describedby="brand-portal-problem"
+            [class.is-invalid]="names.at('brand-portal')"
+            [attr.aria-invalid]="!!names.at('brand-portal')"
+            [value]="portalName()"
+            (input)="portalName.set($any($event.target).value)"
+          />
+          @if (names.at('brand-portal'); as message) {
+            <span id="brand-portal-problem" class="text-xs text-danger">{{ t.any(message) }}</span>
+          }
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-[0.8125rem] font-medium" for="brand-portal-hi">{{
+            t('Portal name in Hindi (optional)')
+          }}</label>
+          <input
+            id="brand-portal-hi"
+            class="text-input"
+            lang="hi"
+            maxlength="80"
+            aria-describedby="brand-portal-hi-problem"
+            [class.is-invalid]="names.at('brand-portal-hi')"
+            [attr.aria-invalid]="!!names.at('brand-portal-hi')"
+            [value]="portalNameHi()"
+            (input)="portalNameHi.set($any($event.target).value)"
+          />
+          @if (names.at('brand-portal-hi'); as message) {
+            <span id="brand-portal-hi-problem" class="text-xs text-danger">{{
+              t.any(message)
+            }}</span>
+          }
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-[0.8125rem] font-medium" for="brand-authority">{{
+            t('Authority full name')
+          }}</label>
+          <input
+            id="brand-authority"
+            class="text-input"
+            maxlength="170"
+            aria-describedby="brand-authority-problem"
+            [class.is-invalid]="names.at('brand-authority')"
+            [attr.aria-invalid]="!!names.at('brand-authority')"
+            [value]="authorityName()"
+            (input)="authorityName.set($any($event.target).value)"
+          />
+          @if (names.at('brand-authority'); as message) {
+            <span id="brand-authority-problem" class="text-xs text-danger">{{
+              t.any(message)
+            }}</span>
+          }
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-[0.8125rem] font-medium" for="brand-authority-hi">{{
+            t('Authority full name in Hindi (optional)')
+          }}</label>
+          <input
+            id="brand-authority-hi"
+            class="text-input"
+            lang="hi"
+            maxlength="170"
+            aria-describedby="brand-authority-hi-problem"
+            [class.is-invalid]="names.at('brand-authority-hi')"
+            [attr.aria-invalid]="!!names.at('brand-authority-hi')"
+            [value]="authorityNameHi()"
+            (input)="authorityNameHi.set($any($event.target).value)"
+          />
+          @if (names.at('brand-authority-hi'); as message) {
+            <span id="brand-authority-hi-problem" class="text-xs text-danger">{{
+              t.any(message)
+            }}</span>
+          }
+        </div>
+      </div>
+      <p class="text-xs text-muted">
+        {{
+          t(
+            'The portal name shows beside the logo, on the sign-in page and as the browser tab title; the authority full name in the top bar. A Hindi box left empty shows the English name.'
+          )
+        }}
+      </p>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" class="btn-sm" [disabled]="!changed() || saving()" (click)="undo()">
+          {{ t('Undo changes') }}
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="!changed() || saving()"
+          (click)="saveNames()"
+        >
+          {{ saving() ? t('Saving…') : t('Save names') }}
+        </button>
+      </div>
+    </section>
+
+    <section class="panel flex flex-col gap-4" aria-labelledby="brand-pictures-title">
+      <h2 id="brand-pictures-title" class="panel-title">{{ t('Pictures') }}</h2>
+      @if (pictureError()) {
+        <p class="field-error" role="alert">{{ t.any(pictureError()) }}</p>
+      }
+      @if (pictureSaved()) {
+        <p class="notice notice-ok" role="status">{{ t.any(pictureSaved()) }}</p>
+      }
+
+      <div class="flex flex-wrap items-center gap-4">
+        <img
+          class="size-16 flex-none rounded-full border border-line bg-white object-contain p-1"
+          [src]="api.logoUrl()"
+          width="64"
+          height="64"
+          [alt]="t('Logo of {0}', api.portalName())"
+        />
+        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span class="text-[0.8125rem] font-medium">{{ t('Logo') }}</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn-sm" [disabled]="!!busy()" (click)="logoFile.click()">
+              {{ t('Change logo') }}
+            </button>
+            @if (api.branding().logo) {
+              <button
+                type="button"
+                class="btn-sm btn-sm-danger"
+                [disabled]="!!busy()"
+                (click)="useDefault('logo')"
+              >
+                {{ t('Use the default') }}
+              </button>
+            }
+          </div>
+          <span class="text-xs text-muted">{{
+            t('PNG, JPEG or WebP, up to 1 MB, square, at least 64 × 64.')
+          }}</span>
+        </div>
+        <input
+          #logoFile
+          id="brand-logo-file"
+          type="file"
+          class="sr-only"
+          tabindex="-1"
+          aria-hidden="true"
+          accept="image/png,image/jpeg,image/webp"
+          (change)="pick('logo', logoFile)"
+        />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 border-t border-line pt-4">
+        @if (api.backgroundUrl(); as background) {
+          <img
+            class="h-16 w-28 flex-none rounded-lg border border-line object-cover"
+            [src]="background"
+            width="112"
+            height="64"
+            [alt]="t('Sign-in background')"
+          />
+        } @else {
+          <span
+            class="flex h-16 w-28 flex-none items-center justify-center rounded-lg border border-dashed border-line text-center text-xs text-muted"
+            >{{ t('Drawn scene') }}</span
+          >
+        }
+        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span class="text-[0.8125rem] font-medium">{{ t('Sign-in background') }}</span>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="btn-sm"
+              [disabled]="!!busy()"
+              (click)="backgroundFile.click()"
+            >
+              {{ t('Change background') }}
+            </button>
+            @if (api.branding().background) {
+              <button
+                type="button"
+                class="btn-sm btn-sm-danger"
+                [disabled]="!!busy()"
+                (click)="useDefault('background')"
+              >
+                {{ t('Use the default') }}
+              </button>
+            }
+          </div>
+          <span class="text-xs text-muted">{{
+            t('JPEG or WebP, up to 3 MB, at least 1280 pixels wide.')
+          }}</span>
+        </div>
+        <input
+          #backgroundFile
+          id="brand-background-file"
+          type="file"
+          class="sr-only"
+          tabindex="-1"
+          aria-hidden="true"
+          accept="image/jpeg,image/webp"
+          (change)="pick('background', backgroundFile)"
+        />
+      </div>
+      @if (busy()) {
+        <p class="text-[0.8125rem] text-muted" role="status">{{ t('Saving…') }}</p>
+      }
+    </section>
+  </div>
+</div>

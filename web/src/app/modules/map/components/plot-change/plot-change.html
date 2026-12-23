@@ -1,0 +1,374 @@
+<section
+  class="flex max-h-full flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-[var(--shadow-pop)]"
+  [attr.aria-label]="title()"
+>
+  <header class="flex items-start gap-2 bg-header px-4 py-3 text-white">
+    <div class="min-w-0 flex-1">
+      <p class="text-xs text-white/65">{{ t('Saved at once, without review') }}</p>
+      <h2 class="font-display truncate text-base font-semibold">{{ title() }}</h2>
+    </div>
+    <button
+      type="button"
+      class="flex size-8 items-center justify-center rounded-lg text-lg hover:bg-white/15"
+      [attr.aria-label]="t('Cancel the change')"
+      (click)="closed.emit()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 text-[0.8125rem]">
+    @switch (start().kind) {
+      @case ('NEW_PLOT') {
+        @if (shape() === null) {
+          @let live = draft.live();
+          <p>
+            {{
+              t(
+                'Click the corners of the new plot. Click the first or the last corner again, or press Enter, to finish.'
+              )
+            }}
+          </p>
+          <p class="text-muted">
+            {{
+              t(
+                'Keys: Ctrl+Z takes back a corner, Esc cancels. Hold Alt to place a corner without snapping.'
+              )
+            }}
+          </p>
+          <div class="flex flex-col gap-1 rounded-lg bg-surface-2 px-2.5 py-2">
+            <label class="flex min-h-8 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                class="accent-accent"
+                [checked]="draft.snapOn()"
+                (change)="draft.toggleSnap($any($event.target).checked)"
+              />
+              {{ t('Snap to corners and sides of plots') }}
+            </label>
+            @switch (draft.snapState()) {
+              @case ('zoom') {
+                <p class="text-muted">{{ t('Zoom in closer to snap to plots.') }}</p>
+              }
+              @case ('many') {
+                <p class="text-muted">
+                  {{ t('Too many plots in view: zoom in to snap to all of them.') }}
+                </p>
+              }
+            }
+          </div>
+          <dl class="grid grid-cols-2 gap-x-3 gap-y-1">
+            <dt class="text-muted">{{ t('Corners') }}</dt>
+            <dd class="font-semibold tabular-nums">{{ live.corners }}</dd>
+            @if (live.side !== null) {
+              <dt class="text-muted">{{ t('This side') }}</dt>
+              <dd class="font-semibold tabular-nums">{{ formatLength(live.side) }}</dd>
+            }
+            @if (live.area > 0) {
+              <dt class="text-muted">{{ t('Area') }}</dt>
+              <dd class="font-semibold tabular-nums">{{ formatArea(live.area) }}</dd>
+            }
+            @if (live.perimeter > 0) {
+              <dt class="text-muted">{{ t('Perimeter') }}</dt>
+              <dd class="font-semibold tabular-nums">{{ formatLength(live.perimeter) }}</dd>
+            }
+          </dl>
+          @if (live.crosses) {
+            <p class="field-error" role="alert">
+              {{ t('The sides cross each other. Move the pointer so they do not.') }}
+            </p>
+          }
+          <details
+            class="rounded-lg border border-line px-2.5 py-2"
+            [open]="draft.sideText() !== ''"
+          >
+            <summary class="cursor-pointer font-semibold">{{ t('Type a corner') }}</summary>
+            <div class="mt-2 flex flex-col gap-3">
+              <div class="flex flex-col gap-1">
+                <label class="font-medium" for="new-plot-side">{{
+                  t('Length of the next side')
+                }}</label>
+                <div class="flex gap-2">
+                  <input
+                    id="new-plot-side"
+                    class="text-input min-w-0 flex-1"
+                    inputmode="decimal"
+                    [value]="draft.sideText()"
+                    (input)="draft.sideText.set($any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault(); draft.typeSide()"
+                    [placeholder]="t('For example 12.5')"
+                  />
+                  <select
+                    class="w-20"
+                    [attr.aria-label]="t('Unit')"
+                    (change)="draft.unit.set($any($event.target).value)"
+                  >
+                    <option value="m" [selected]="draft.unit() === 'm'">{{ t('m') }}</option>
+                    <option value="ft" [selected]="draft.unit() === 'ft'">{{ t('ft') }}</option>
+                  </select>
+                  <button type="button" class="btn-sm" (click)="draft.typeSide()">
+                    {{ t('Add') }}
+                  </button>
+                </div>
+                <p class="text-muted">
+                  @if (draft.sideBearing() !== null) {
+                    {{
+                      t(
+                        'Goes from the last corner towards where the pointer was on the map ({0}° from north).',
+                        draft.sideBearing()
+                      )
+                    }}
+                  } @else {
+                    {{
+                      t(
+                        'Point on the map the way the side goes. You can also type the length on the map and press Enter.'
+                      )
+                    }}
+                  }
+                </p>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="font-medium" for="new-plot-corner">{{
+                  t('Corner at latitude, longitude')
+                }}</label>
+                <div class="flex gap-2">
+                  <input
+                    id="new-plot-corner"
+                    class="text-input min-w-0 flex-1"
+                    [value]="draft.cornerText()"
+                    (input)="draft.cornerText.set($any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault(); draft.typeCorner()"
+                    placeholder="26.8467, 80.9462"
+                  />
+                  <button type="button" class="btn-sm" (click)="draft.typeCorner()">
+                    {{ t('Add') }}
+                  </button>
+                </div>
+              </div>
+              @if (draft.typeError()) {
+                <p class="field-error" role="alert">{{ t.any(draft.typeError()) }}</p>
+              }
+            </div>
+          </details>
+        } @else {
+          <p>
+            {{ t('Drag the corners to correct the shape. Corners snap to plots as you drag.') }}
+          </p>
+        }
+      }
+      @case ('SPLIT') {
+        <p>
+          {{
+            t(
+              'Draw a line across the plot from border to border: start and end it on the edge of the plot or just outside, click points, then click the last point again to end the line. Draw more lines for more parts.'
+            )
+          }}
+        </p>
+      }
+      @case ('MERGE') {
+        <p>
+          {{
+            t(
+              'Click the plots to merge on the map. They must touch. Click a plot again to take it out.'
+            )
+          }}
+        </p>
+      }
+    }
+
+    @if (area() !== null) {
+      <p>
+        <span class="me-1 text-muted">{{ t('Area') }}:</span>
+        <span class="font-semibold">{{ formatArea(area()!) }}</span>
+        @if (draft.check(); as check) {
+          <span class="ms-3 me-1 text-muted">{{ t('Perimeter') }}:</span>
+          <span class="font-semibold">{{ formatLength(check.perimeterM) }}</span>
+        }
+      </p>
+    }
+
+    @if (start().kind === 'NEW_PLOT' && shape() !== null) {
+      <section
+        class="flex flex-col gap-1 rounded-lg bg-surface-2 px-2.5 py-2"
+        [attr.aria-busy]="draft.checking()"
+      >
+        <h3 class="font-semibold">{{ t('Checks') }}</h3>
+        @if (draft.checking() && !draft.check()) {
+          <p class="text-muted">{{ t('Checking the plot…') }}</p>
+        }
+        <ul class="flex flex-col gap-1" [class.opacity-60]="draft.checking()">
+          @for (rule of draft.rules(); track rule.text) {
+            <li class="flex gap-2" [class.text-danger]="!rule.ok">
+              <span
+                aria-hidden="true"
+                class="w-4 flex-none font-bold"
+                [class.text-accent]="rule.ok"
+                >{{ rule.ok ? '✓' : '✗' }}</span
+              >
+              <span>
+                <span class="sr-only">{{ rule.ok ? t('Met:') : t('Not met:') }}</span>
+                {{ rule.text }}
+              </span>
+            </li>
+          }
+        </ul>
+        @if (draft.checkError()) {
+          <p class="field-error" role="alert">{{ t.any(draft.checkError()) }}</p>
+        }
+      </section>
+    }
+
+    @if (parts().length > 1 && plot(); as divided) {
+      <p class="text-muted">
+        {{
+          t('Give each part its plot number and details. They start from the plot being split.')
+        }}
+      </p>
+      @for (part of parts(); track $index) {
+        @let answer = answers()[$index]!;
+        <fieldset class="flex min-w-0 flex-col gap-2 rounded-lg border border-line p-2.5">
+          <legend class="px-1 font-semibold">
+            {{ t('Part {0}', letters[$index]) }}
+            <span class="font-normal text-muted">{{ formatArea(part.areaSqM) }}</span>
+          </legend>
+          <label class="flex min-h-8 cursor-pointer items-center gap-2">
+            <input
+              type="radio"
+              name="keep-part"
+              class="accent-accent"
+              [checked]="keep() === $index"
+              (change)="chooseKeep($index)"
+            />
+            {{ t('Continues this plot (keeps its history)') }}
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-medium">{{ t('Plot number') }} *</span>
+            <input
+              class="text-input"
+              maxlength="40"
+              required
+              [value]="answer.plotNo"
+              (input)="setPlotNo($index, $any($event.target).value)"
+              [placeholder]="t('Required')"
+            />
+          </label>
+          <app-part-fields
+            [fields]="divided.fields"
+            [values]="answer.values"
+            (valuesChange)="setValues($index, $event)"
+            [idPrefix]="'part-' + $index + '-'"
+          />
+        </fieldset>
+      }
+      @if (sameNumber()) {
+        <p class="field-error" role="alert">
+          {{ t('Two parts have the same plot number.') }}
+        </p>
+      }
+    }
+
+    @if (start().kind === 'MERGE') {
+      <ul class="flex flex-col gap-1">
+        @for (item of joined(); track item.featureId) {
+          <li class="flex justify-between gap-2 rounded-lg bg-surface-2 px-2 py-1.5">
+            <span>{{ t('Plot {0}', item.plot.plotNo ?? item.featureId) }}</span>
+            <span class="text-muted">{{
+              item.plot.areaSqM !== null ? formatArea(item.plot.areaSqM) : ''
+            }}</span>
+          </li>
+        }
+      </ul>
+      @if (joined().length > 1) {
+        <p>
+          <span class="me-1 text-muted">{{ t('Area together') }}:</span>
+          <span class="font-semibold">{{ formatArea(joinedArea()) }}</span>
+        </p>
+      }
+    }
+
+    @if (start().kind === 'NEW_PLOT' && shape() !== null) {
+      <label class="flex flex-col gap-1">
+        <span class="font-semibold">{{ t('File') }}</span>
+        <select (change)="chooseFile($any($event.target).value)">
+          @for (choice of files(); track fileKey(choice)) {
+            <option [value]="fileKey(choice)" [selected]="choice === file()">
+              {{
+                choice.layerId === null
+                  ? t('Outside every file (Surveyor-added plots)')
+                  : choice.name
+              }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+
+    @if ((start().kind === 'NEW_PLOT' && shape() !== null) || start().kind === 'MERGE') {
+      <label class="flex flex-col gap-1">
+        <span class="font-semibold">{{ t('Plot number') }}</span>
+        <input
+          class="text-input"
+          maxlength="40"
+          [value]="plotNo()"
+          (input)="typePlotNo($any($event.target).value)"
+          [placeholder]="t('Required')"
+          required
+        />
+      </label>
+      @if (start().kind === 'NEW_PLOT' && draft.check()?.plotNoUsed) {
+        <p class="field-error" role="alert">
+          {{ t('This plot number is already used in this file.') }}
+        </p>
+      }
+    }
+
+    @if (start().kind === 'NEW_PLOT' && shape() !== null && draft.fields().length > 0) {
+      <fieldset class="flex min-w-0 flex-col gap-2 rounded-lg border border-line p-2.5">
+        <legend class="px-1 font-semibold">{{ t('Details of the plot') }}</legend>
+        <app-part-fields
+          [fields]="draft.fields()"
+          [values]="draft.values()"
+          (valuesChange)="draft.values.set($event)"
+          idPrefix="new-plot-"
+        />
+      </fieldset>
+    }
+
+    <label class="flex flex-col gap-1">
+      <span class="font-semibold">{{ t('Reason (optional)') }}</span>
+      <textarea
+        class="text-input min-h-16"
+        rows="2"
+        maxlength="2000"
+        [value]="remarks()"
+        (input)="remarks.set($any($event.target).value)"
+      ></textarea>
+    </label>
+  </div>
+
+  <!-- Outside the scrolling area, so a refusal is seen however long the divide is. -->
+  @if (error()) {
+    <p class="field-error border-t border-line px-4 pt-2" role="alert">
+      {{ t.any(error()) }}
+    </p>
+  }
+  <footer class="flex flex-wrap gap-2 border-t border-line px-4 py-2.5">
+    <button type="button" class="btn-primary" [disabled]="!ready() || busy()" (click)="save()">
+      {{ t('Save') }}
+    </button>
+    @if (start().kind === 'SPLIT' || (start().kind === 'NEW_PLOT' && shape() === null)) {
+      <button
+        type="button"
+        class="btn-sm"
+        [disabled]="busy() || (start().kind === 'SPLIT' && lines().length === 0)"
+        (click)="undo()"
+      >
+        {{ start().kind === 'SPLIT' ? t('Undo line') : t('Undo point') }}
+      </button>
+    }
+    <button type="button" class="btn-sm" (click)="closed.emit()">{{ t('Cancel') }}</button>
+    @if (stillNeeded()) {
+      <p class="basis-full text-[0.8125rem] text-muted" role="status">{{ stillNeeded() }}</p>
+    }
+  </footer>
+</section>

@@ -1,0 +1,337 @@
+<div class="flex flex-col gap-5">
+  <app-page-head
+    [title]="t('Role assignment')"
+    [sub]="
+      t(
+        'Give a user a role. The role decides what is allowed; where it is allowed is set on the Access management screen.'
+      )
+    "
+  />
+
+  <section class="panel !p-0" [attr.aria-label]="t('Role assignment')">
+    <div class="flex flex-wrap items-end justify-between gap-3 p-4">
+      <div class="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+        <div class="flex max-w-90 min-w-[min(15rem,100%)] flex-1 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="assignment-search">{{
+            t('Search')
+          }}</label>
+          <input
+            id="assignment-search"
+            class="text-input"
+            type="search"
+            [placeholder]="t('User or role')"
+            #q
+            (input)="paging.search(q.value)"
+          />
+        </div>
+        <div class="flex min-w-40 flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="assignment-status">{{
+            t('Status')
+          }}</label>
+          <select id="assignment-status" #s (change)="showStatus(s.value)">
+            <option value="ACTIVE" [selected]="status() === 'ACTIVE'">{{ t('Active') }}</option>
+            <option value="REVOKED" [selected]="status() === 'REVOKED'">{{ t('Revoked') }}</option>
+          </select>
+        </div>
+      </div>
+      @if (canCreate()) {
+        <button type="button" class="btn-primary" (click)="open('new')">
+          {{ t('Assign role') }}
+        </button>
+      }
+    </div>
+    @if (error()) {
+      <p class="notice notice-error mx-4 mb-4" role="alert">{{ t.any(error()) }}</p>
+    }
+    <div class="relative overflow-x-auto">
+      <table class="w-full min-w-280 border-collapse text-sm">
+        <thead>
+          <tr
+            class="border-y border-line bg-surface-2 text-left text-xs font-semibold text-muted uppercase"
+          >
+            <th class="px-4 py-2.5">{{ t('User') }}</th>
+            <th class="px-4 py-2.5">{{ t('Role') }}</th>
+            <th class="px-4 py-2.5">{{ t('Works at') }}</th>
+            <th class="px-4 py-2.5">{{ t('From') }}</th>
+            <th class="px-4 py-2.5">{{ t('Until') }}</th>
+            <th class="px-4 py-2.5">{{ t('Given by') }}</th>
+            <th class="px-4 py-2.5">{{ t('Status') }}</th>
+            <th class="px-4 py-2.5">
+              <span class="sr-only">{{ t('Actions') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of shown(); track user.userId) {
+            <tr class="border-b border-line align-top">
+              <td class="px-4 py-2">
+                <span class="font-medium">{{ user.userName }}</span>
+                <div class="text-xs text-muted">{{ user.username }}</div>
+              </td>
+              <td class="px-4 py-2">{{ user.roles }}</td>
+              <td class="px-4 py-2 text-[0.8125rem]">
+                {{ user.places ?? t('Not placed yet') }}
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem] tabular-nums">
+                {{ user.from | date: 'dd/MM/yyyy' }}
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem] tabular-nums">
+                @if (user.last; as last) {
+                  {{ last.until | date: 'dd/MM/yyyy' }}
+                } @else {
+                  {{ t('No end date') }}
+                }
+              </td>
+              <td class="px-4 py-2 text-[0.8125rem]">{{ user.givenBy }}</td>
+              <td class="px-4 py-2">
+                <span
+                  class="tag"
+                  [class]="user.status === 'ACTIVE' ? 'bg-tint text-good' : 'bg-hover text-muted'"
+                  >{{ user.status === 'ACTIVE' ? t('Active') : t('Revoked') }}</span
+                >
+                @for (row of user.assignments; track row.id) {
+                  @if (row.note) {
+                    <div class="mt-0.5 text-xs text-muted">
+                      {{ user.assignments.length > 1 ? row.roleName + ': ' : ''
+                      }}{{ t('Reason: {0}', row.note) }}
+                    </div>
+                  } @else if (row.status === 'REVOKED') {
+                    <div class="mt-0.5 text-xs text-muted">
+                      {{ user.assignments.length > 1 ? row.roleName + ': ' : ''
+                      }}{{ t('Ended on its last day') }}
+                    </div>
+                  }
+                }
+              </td>
+              <td class="px-4 py-2">
+                <span class="flex flex-wrap justify-end gap-1.5">
+                  @if (user.status === 'ACTIVE' && canUpdate()) {
+                    <button
+                      type="button"
+                      class="btn-sm btn-sm-danger"
+                      [attr.aria-label]="
+                        user.assignments.length === 1
+                          ? t('Revoke {0} for {1}', user.roles, user.userName)
+                          : t('Revoke a role of {0}', user.userName)
+                      "
+                      (click)="askUser(user)"
+                    >
+                      {{ t('Revoke') }}
+                    </button>
+                  }
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8">
+                <app-list-state
+                  [loading]="rows() === null"
+                  [text]="
+                    status() === 'ACTIVE'
+                      ? t('No active assignment matches.')
+                      : t('No revoked assignment matches.')
+                  "
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [paging]="paging" />
+  </section>
+</div>
+
+<dialog
+  #formDialog
+  class="m-auto w-[min(720px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="assignment-form-title"
+  (close)="editing.set(null)"
+>
+  <app-dialog-close />
+  @if (editing()) {
+    <h2 id="assignment-form-title" class="mb-4 font-display text-lg font-semibold">
+      {{ t('Assign role') }}
+    </h2>
+    <form
+      class="flex flex-col gap-4"
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      novalidate
+      autocomplete="off"
+    >
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="assignment-user">{{
+            t('User')
+          }}</label>
+          <select id="assignment-user" formControlName="userId">
+            <option value="">{{ t('Select a user') }}</option>
+            @for (user of options().users; track user.id) {
+              <option [value]="user.id">{{ user.name }} ({{ user.username }})</option>
+            }
+          </select>
+          @if (form.controls.userId.touched && form.controls.userId.invalid) {
+            <span class="field-error">{{ t('Select a user.') }}</span>
+          }
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="assignment-role">{{
+            t('Role')
+          }}</label>
+          <select id="assignment-role" formControlName="roleId">
+            <option value="">{{ t('Select a role') }}</option>
+            @for (role of options().roles; track role.id) {
+              <option [value]="role.id">{{ role.name }}</option>
+            }
+          </select>
+          @if (form.controls.roleId.touched && form.controls.roleId.invalid) {
+            <span class="field-error">{{ t('Select a role.') }}</span>
+          }
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[0.8125rem] font-medium text-label" for="assignment-until">{{
+            t('Last day (empty = no end)')
+          }}</label>
+          <input
+            id="assignment-until"
+            class="text-input"
+            type="date"
+            formControlName="until"
+            [min]="today"
+          />
+        </div>
+      </div>
+
+      @if (allowed(); as resources) {
+        <div class="overflow-hidden rounded-[10px] border border-line">
+          <div class="bg-surface-2 px-4 py-2 text-xs font-semibold text-muted uppercase">
+            {{ t('What this role allows') }}
+          </div>
+          @for (item of resources; track item.code) {
+            <div
+              class="flex flex-wrap gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2 text-[0.8125rem]"
+            >
+              <span class="min-w-44 font-medium">{{ t.any(item.name) }}</span>
+              <span class="flex flex-wrap gap-x-3 text-accent-ink">
+                @for (action of item.actions; track action) {
+                  <span>{{ t.any(action) }}</span>
+                }
+              </span>
+            </div>
+          } @empty {
+            <p class="border-t border-line-soft px-4 py-3 text-[0.8125rem] text-muted">
+              {{ t('This role has no permissions yet.') }}
+            </p>
+          }
+        </div>
+      }
+
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="assignment-reason">{{
+          t('Reason')
+        }}</label>
+        <input id="assignment-reason" class="text-input" formControlName="reason" maxlength="500" />
+        @if (form.controls.reason.touched && form.controls.reason.invalid) {
+          <span class="field-error">{{ t('Enter the reason.') }}</span>
+        }
+      </div>
+      @if (dialogError()) {
+        <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+      }
+      <div class="flex flex-wrap justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="close()">{{ t('Cancel') }}</button>
+        <button type="submit" class="btn-primary" [disabled]="busy()">
+          {{ t('Assign role') }}
+        </button>
+      </div>
+    </form>
+  }
+</dialog>
+
+<dialog
+  #rolesDialog
+  class="m-auto w-[min(520px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="assignment-roles-title"
+  (close)="picking.set(null)"
+>
+  <app-dialog-close />
+  @if (picking(); as user) {
+    <div class="flex flex-col gap-4">
+      <h2 id="assignment-roles-title" class="font-display text-lg font-semibold">
+        {{ t('Revoke a role of {0}', user.userName) }}
+      </h2>
+      <p class="text-[0.8125rem] text-muted">{{ t('Choose the role to revoke.') }}</p>
+      <ul class="overflow-hidden rounded-[10px] border border-line">
+        @for (row of user.assignments; track row.id) {
+          <li
+            class="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-4 py-2.5 last:border-b-0"
+          >
+            <span class="text-sm">
+              <span class="font-medium">{{ row.roleName }}</span>
+              <span class="block text-xs text-muted">
+                {{ row.roleCode }} ·
+                @if (row.until) {
+                  {{ row.until | date: 'dd/MM/yyyy' }}
+                } @else {
+                  {{ t('No end date') }}
+                }
+              </span>
+            </span>
+            <button
+              type="button"
+              class="btn-sm btn-sm-danger"
+              [attr.aria-label]="t('Revoke {0} for {1}', row.roleName, row.userName)"
+              (click)="askRole(row)"
+            >
+              {{ t('Revoke') }}
+            </button>
+          </li>
+        }
+      </ul>
+      <div class="flex justify-end">
+        <button type="button" class="btn-sm" (click)="rolesDialog.close()">
+          {{ t('Cancel') }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>
+
+<dialog
+  #deleteDialog
+  class="m-auto w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-line p-5"
+  aria-labelledby="assignment-revoke-title"
+  (close)="deleting.set(null)"
+>
+  <app-dialog-close />
+  @if (deleting(); as row) {
+    <div class="flex flex-col gap-4">
+      <h2 id="assignment-revoke-title" class="font-display text-lg font-semibold">
+        {{ t('Revoke this assignment?') }}
+      </h2>
+      <p class="text-sm">
+        <strong>{{ row.userName }}</strong> · {{ row.roleName }}
+      </p>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[0.8125rem] font-medium text-label" for="revoke-reason">{{
+          t('Reason')
+        }}</label>
+        <input id="revoke-reason" class="text-input" [formControl]="reason" maxlength="500" />
+        @if (reason.touched && reason.invalid) {
+          <span class="field-error">{{ t('Enter the reason.') }}</span>
+        }
+      </div>
+      @if (dialogError()) {
+        <p class="field-error" role="alert">{{ t.any(dialogError()) }}</p>
+      }
+      <div class="flex justify-end gap-2.5">
+        <button type="button" class="btn-sm" (click)="close()">{{ t('Cancel') }}</button>
+        <button type="button" class="btn-danger" [disabled]="busy()" (click)="revoke()">
+          {{ t('Revoke') }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

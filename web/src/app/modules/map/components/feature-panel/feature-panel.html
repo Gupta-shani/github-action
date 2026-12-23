@@ -1,0 +1,121 @@
+<section
+  class="flex max-h-full flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-[var(--shadow-pop)]"
+  [attr.aria-label]="t('Feature information')"
+>
+  <header class="flex items-start gap-2 bg-header px-4 py-3 text-white">
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-xs text-white/65">{{ detail()?.layerName ?? t('Feature') }}</p>
+      <h2 class="font-display truncate text-base font-semibold">{{ t.any(title()) }}</h2>
+    </div>
+    @if (count() > 1) {
+      <div class="flex items-center gap-1 text-xs">
+        <button
+          type="button"
+          class="flex size-8 items-center justify-center rounded-lg hover:bg-white/15"
+          [attr.aria-label]="t('Previous feature at this place')"
+          (click)="step.emit(-1)"
+        >
+          ‹
+        </button>
+        <span>{{ t('{0} of {1}', index() + 1, count()) }}</span>
+        <button
+          type="button"
+          class="flex size-8 items-center justify-center rounded-lg hover:bg-white/15"
+          [attr.aria-label]="t('Next feature at this place')"
+          (click)="step.emit(1)"
+        >
+          ›
+        </button>
+      </div>
+    }
+    <button
+      type="button"
+      class="flex size-8 items-center justify-center rounded-lg text-lg hover:bg-white/15"
+      [attr.aria-label]="t('Close feature information')"
+      (click)="closed.emit()"
+    >
+      ×
+    </button>
+  </header>
+  @if (loading()) {
+    <app-list-state [loading]="true" />
+  } @else if (error()) {
+    <p class="notice notice-error m-4" role="alert">
+      {{ t.any(error()) }}
+    </p>
+  } @else if (detail(); as feature) {
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      @if (lineageNotes().length) {
+        <div
+          class="flex flex-col gap-2 border-b border-line bg-tint px-4 py-3 text-[0.8125rem]"
+          role="note"
+        >
+          @for (note of lineageNotes(); track note.made.submissionId) {
+            <div>
+              <p class="font-semibold">{{ note.title }}</p>
+              <p class="text-muted">
+                {{ t(note.byLine, note.made.by, (note.made.at | date: 'dd/MM/yyyy, HH:mm') ?? '') }}
+                @if (note.made.approvedBy) {
+                  · {{ t('approved by {0}', note.made.approvedBy) }}
+                }
+              </p>
+            </div>
+          }
+        </div>
+      }
+      <dl class="grid grid-cols-[minmax(90px,38%)_1fr] text-[0.8125rem]">
+        @for (row of rows(); track row.name) {
+          <dt
+            class="border-b border-line-soft bg-surface-2 px-4 py-2 font-medium break-words text-muted"
+          >
+            {{ row.name }}
+          </dt>
+          <dd class="border-b border-line-soft px-3 py-2 break-words">
+            @if (row.link) {
+              <a
+                class="text-accent-ink underline"
+                [href]="row.value"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ row.value }}</a
+              >
+            } @else {
+              {{ row.value }}
+            }
+          </dd>
+        } @empty {
+          <dd class="col-span-2 px-4 py-3 text-muted">
+            {{ t('This feature has no attributes.') }}
+          </dd>
+        }
+      </dl>
+      <dl class="grid grid-cols-[minmax(90px,38%)_1fr] bg-surface-2 text-[0.8125rem]">
+        @for (row of geometry(); track row.name) {
+          <dt class="px-4 py-1.5 text-muted">{{ t.any(row.name) }}</dt>
+          <dd class="px-3 py-1.5">{{ row.value }}</dd>
+        }
+      </dl>
+    </div>
+    <footer class="flex gap-2 border-t border-line px-4 py-2.5">
+      <button type="button" class="btn-primary" (click)="zoom.emit()">
+        {{ t('Zoom to feature') }}
+      </button>
+      <button type="button" class="btn-sm" (click)="table.emit()">{{ t('Open table') }}</button>
+    </footer>
+    @if (canChange() && numbers()) {
+      <div
+        class="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5"
+        role="group"
+        [attr.aria-label]="t('Change this plot')"
+      >
+        <span class="text-xs font-semibold text-muted">{{ t('Change plot') }}:</span>
+        <button type="button" class="btn-sm" (click)="change.emit('SPLIT')">
+          {{ t('Split') }}
+        </button>
+        <button type="button" class="btn-sm" (click)="change.emit('MERGE')">
+          {{ t('Merge') }}
+        </button>
+      </div>
+    }
+  }
+</section>
