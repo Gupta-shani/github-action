@@ -23,11 +23,12 @@ jobs:
         run: npm ci
         working-directory: api
 
-      - name: Run Liner 
-        uses: wearerequired/lint-action@v3
-        with:
-          prettier: true
-          eslint: true
+      - name: Run Test
+        run: npm run test
+
+      - name: Run Formatter 
+        uses: format
+        
 
   build-push:
     runs-on: ubuntu-latest
