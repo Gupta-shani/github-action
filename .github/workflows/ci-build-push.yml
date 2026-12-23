@@ -2,8 +2,9 @@
 
 name: ci-ui-api
 
-on: push
-  branches:[github-action-self-hosted]
+on:
+  push:
+    branches: [github-action-self-hosted]
 #api
 
 jobs:
