@@ -53,8 +53,7 @@ jobs:
         tags: ${{vars.DOCKERHUB_USERNAME}}/gis-api:latest
 
 # # UI
- jobs: 
-  run-linter:
+  run-linter-ui:
     runs-on: ubuntu-latest
     steps: 
       - name: checkout
@@ -77,7 +76,7 @@ jobs:
         run: npm run lint
         working-directory: web
         
-build-push:
+  build-push-ui:
     needs: [run-linter]
     runs-on: ubuntu-latest
     steps:
