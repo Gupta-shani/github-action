@@ -9,35 +9,30 @@ on:
 
 jobs:
   run-linter:
-  runs-on: ubuntu-latest
-  steps: 
-    - name: checkout
-      uses: actions/checkout@v7
-      woking-directory: api
+    runs-on: ubuntu-latest
+    steps: 
+      - name: checkout
+        uses: actions/checkout@v7
     
-    - name: set up node job
-      uses: actions/setup-node@v7
-      woking-directory: api
-      with:
-        node-version:24
+      - name: set up node job
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
-    - name: Install NOde js dependency
-      run: npm ci
-      woking-directory: api
+      - name: Install NOde js dependency
+        run: npm ci
 
-    - name: Run Liner 
-      uses: wearerequired/lint-action@v3
-      woking-directory: api
-      with:
-        prettier: true
-        eslint: true
+      - name: Run Liner 
+        uses: wearerequired/lint-action@v3
+        with:
+          prettier: true
+          eslint: true
 
   build-push:
-  runs-on: ubuntu-latest
-  steps:
+    runs-on: ubuntu-latest
+    steps:
     -  name: checkout
        uses: actions/checkout@v7
-       woking-directory: api
 
     - name: Docker Login 
       uses: docker/login-action@v4
@@ -47,7 +42,6 @@ jobs:
    
     - name: building-and-pushing
       uses: docker/build-push-action@v7
-      context: api
       with:
         push: true 
         tags: ${{vars.DOCKERHUB_USERNAME}}/gis-api:latest
