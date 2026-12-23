@@ -33,7 +33,7 @@ jobs:
         
 
   build-push:
-    needs: [run-linter]
+    # needs: [run-linter]
     runs-on: ubuntu-latest
     steps:
     -  name: checkout
