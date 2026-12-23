@@ -25,9 +25,11 @@ jobs:
 
       - name: Run Test
         run: npm run test
+        working-directory: api
 
       - name: Run Formatter 
         run: npm run format
+        working-directory: api
         
 
   build-push:
