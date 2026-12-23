@@ -4,11 +4,11 @@ FROM dhi.io/node:24-debian13-dev AS builder
 
 WORKDIR /app
 
-COPY package.josn package-lock.json ./
+COPY package.json package-lock.json ./
 
 RUN npm ci
 
-COPY nest-cli.josn tsconfig.json tsconfig.build.json ./
+COPY nest-cli.json tsconfig.json tsconfig.build.json ./
 
 COPY src ./src
 
