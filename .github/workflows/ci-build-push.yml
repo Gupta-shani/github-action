@@ -8,32 +8,32 @@ on:
 #api
 
 jobs:
-  # run-linter:
-  #   runs-on: ubuntu-latest
-  #   steps: 
-  #     - name: checkout
-  #       uses: actions/checkout@v7
+  run-linter:
+    runs-on: ubuntu-latest
+    steps: 
+      - name: checkout
+        uses: actions/checkout@v7
     
-  #     - name: set up node job
-  #       uses: actions/setup-node@v7
-  #       with:
-  #         node-version: 24
+      - name: set up node job
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
-  #     - name: Install NOde js dependency
-  #       run: npm ci
-  #       working-directory: api
+      - name: Install Node js dependency
+        run: npm ci
+        working-directory: api
 
-  #     - name: Run Test
-  #       run: npm run test
-  #       working-directory: api
+      - name: Run Test
+        run: npm run test
+        working-directory: api
 
-  #     - name: Run Formatter 
-  #       run: npm run format
-  #       working-directory: api
+      - name: Run Formatter 
+        run: npm run format
+        working-directory: api
         
 
   build-push:
-    # needs: [run-linter]
+    needs: [run-linter]
     runs-on: ubuntu-latest
     steps:
     -  name: checkout
@@ -55,8 +55,46 @@ jobs:
 
 # # UI
 
-# jobs: 
-#   run-liner:
-#   runs-on: ubuntu-latest
-#   steps:
-    # -name: 
+jobs: 
+run-linter:
+    runs-on: ubuntu-latest
+    steps: 
+      - name: checkout
+        uses: actions/checkout@v7
+    
+      - name: set up node job
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Node js dependency
+        run: npm ci
+        working-directory: web
+
+      - name: Run Test
+        run: npm run test
+        working-directory: web
+
+      - name: Run Linter 
+        run: npm run lint
+        working-directory: web
+        
+build-push:
+    needs: [run-linter]
+    runs-on: ubuntu-latest
+    steps:
+    -  name: checkout
+       uses: actions/checkout@v7
+
+    - name: Docker Login 
+      uses: docker/login-action@v4
+      with:
+        username: ${{vars.DOCKERHUB_USERNAME}}
+        password: ${{secrets.DOCKERHUB_TOKEN}}
+   
+    - name: building-and-pushing
+      uses: docker/build-push-action@v7
+      with:
+        context: ./web
+        push: true 
+        tags: ${{vars.DOCKERHUB_USERNAME}}/gis-api:latest
