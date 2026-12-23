@@ -77,7 +77,7 @@ jobs:
         working-directory: web
         
   build-push-ui:
-    needs: [run-linter]
+    needs: [run-linter-ui]
     runs-on: ubuntu-latest
     steps:
     -  name: checkout

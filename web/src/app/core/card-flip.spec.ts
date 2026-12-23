@@ -5,6 +5,8 @@ const route = (path: string) =>
   ({ firstChild: null, routeConfig: { path } }) as unknown as ActivatedRouteSnapshot;
 
 describe('flipCards', () => {
+  const realMatchMedia = window.matchMedia;
+
   function navigate(from: string, to: string, lessMotion = false) {
     window.matchMedia = ((query: string) => ({
       matches: lessMotion,
@@ -14,7 +16,11 @@ describe('flipCards', () => {
     return document.documentElement.classList.contains('card-turned');
   }
 
-  afterEach(() => document.documentElement.classList.remove('card-turned'));
+  afterEach(() => {
+    document.documentElement.classList.remove('card-turned');
+    // Spec files share one window: a fake left behind breaks the files that run after this one.
+    window.matchMedia = realMatchMedia;
+  });
 
   it('turns the card between sign-in and change-password, in both directions', () => {
     expect(navigate('login', 'change-password')).toBe(true);

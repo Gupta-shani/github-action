@@ -9,6 +9,13 @@ import { GIS_API, type GisLayer } from '../../../core/services/gis.service';
 import { MapPage } from './map';
 
 describe('Map page', () => {
+  const realMatchMedia = window.matchMedia;
+
+  // Spec files share one window: a fake left behind breaks the files that run after this one.
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
   async function setup(layers: GisLayer[] | 'fail', query: Record<string, string> = {}) {
     window.matchMedia ??= ((query: string) => ({
       matches: true,
