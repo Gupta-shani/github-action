@@ -21,6 +21,7 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "db:migrate": "tsx src/scripts/migrate.ts",
+    "db:setup": "node dist/scripts/migrate.js --create || node dist/scripts/migrate.js",
     "db:rotate": "tsx src/scripts/audit-rotate.ts",
     "db:seed": "tsx src/scripts/seed.ts"
   },

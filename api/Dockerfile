@@ -45,6 +45,8 @@ ENV UPLOAD_TMP_DIR=/app/uploads
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY package.json ./
+# Files that create the database tables (npm run db:setup)
+COPY migrations ./migrations
 
 # For safety, run the app as a normal user, not root
 USER 1000:1000

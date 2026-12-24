@@ -4,13 +4,16 @@ name: CD
 
 on: workflow_call
 
-jobs: 
+jobs:
   deploy:
     runs-on: self-hosted
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
 
+    # Settings for every "docker compose" command below
+    env:
+      COMPOSE_ENV_FILES: api/.env
+      COMPOSE_PROFILES: db
+
+    steps:
       - name: Create env file
         run: echo "$API_ENV" > api/.env
         env:
@@ -21,8 +24,15 @@ jobs:
         with:
           username: ${{vars.DOCKERHUB_USERNAME}}
           password: ${{secrets.DOCKERHUB_TOKEN}}
-      
-      - name: Deploy the containers with Docker Compose
-        run: |
-          docker compose --env-file api/.env pull
-          docker compose --env-file api/.env up -d
+
+      - name: Pull new images
+        run: docker compose pull
+
+      - name: Start database
+        run: docker compose up -d --wait db
+
+      - name: Create tables
+        run: docker compose run --rm --no-deps api npm run db:setup
+
+      - name: Start all containers
+        run: docker compose up -d
