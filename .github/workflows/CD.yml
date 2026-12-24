@@ -11,9 +11,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Copy Env 
-        run: cp .env.example .env
-        working-directory: api
+      - name: Create env file
+        run: echo "$API_ENV" > api/.env
+        env:
+          API_ENV: ${{secrets.API_ENV}}
 
       - name: Docker Login
         uses: docker/login-action@v4
@@ -23,5 +24,5 @@ jobs:
       
       - name: Deploy the containers with Docker Compose
         run: |
-          docker compose pull
-          docker compose up -d
+          docker compose --env-file api/.env pull
+          docker compose --env-file api/.env up -d

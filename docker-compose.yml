@@ -9,7 +9,7 @@ services:
   # NestJS API. The image has GDAL inside, so it does not use the gdal service below.
   api:
     build: ./api
-    image: gis-api:local
+    image: shanisahu/gis-api:latest
     network_mode: host
     env_file: ./api/.env
     environment:
@@ -41,7 +41,7 @@ services:
   # CORS_ORIGIN in api/.env must be the address the browser uses).
   web:
     build: ./web
-    image: gis-web:local
+    image: shanisahu/gis-web:latest
     network_mode: host
     environment:
       WEB_LISTEN: 127.0.0.1:${WEB_PORT:-4200}
