@@ -1,0 +1,44 @@
+server {
+    listen ${WEB_LISTEN};
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    # nginx has no type for .mjs, and a browser refuses a module worker (the map's) without a JavaScript type.
+    include /etc/nginx/mime.types;
+    types {
+        text/javascript mjs;
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+
+    # Uploads: the API enforces UPLOAD_MAX_MB itself, so nginx neither limits nor stores them.
+    client_max_body_size 0;
+
+    location /api/ {
+        proxy_pass http://${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        # Set, not appended: the API trusts this address, so a caller must not be able to choose it.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    # Angular's hashed files never change under the same name.
+    location ~* "-[A-Z0-9_-]{8}\.(js|css|woff2?)$" {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options nosniff;
+        try_files $uri =404;
+    }
+
+    # Every other path is a screen of the app.
+    location / {
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options nosniff;
+        add_header X-Frame-Options DENY;
+        try_files $uri $uri/ /index.html;
+    }
+}

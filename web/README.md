@@ -376,17 +376,18 @@ Services are `providedIn: 'root'`, use `inject(HttpClient)`, and return Promises
 
 ## Production image
 
-`deploy/web.Dockerfile` (built from the repo root: `docker build -f deploy/web.Dockerfile -t gis-portal-web .`) works in two stages:
+`web/Dockerfile` (service `web` of the root `docker-compose.yml`) works in two stages:
 
 1. It runs `npm ci` and `ng build` on Node 24.
-2. It copies `dist/gis/browser` into **nginx:alpine** with `deploy/nginx.conf.template`.
+2. It copies `dist/gis/browser` into **nginx:alpine** with `nginx.conf.template`.
 
 The nginx setup:
 
-- Serves TLS on 8443 (HTTP on 8080) and passes `/api/` to the API.
+- Listens on `WEB_LISTEN` (default 4200, plain HTTP) and passes `/api/` to `API_UPSTREAM` (default `127.0.0.1:3000`). It has no TLS: on a server, put a TLS proxy in front.
 - Sends `index.html` with `no-cache`, and hashed assets with a 1-year `immutable` cache.
 - Sends any unknown path to `index.html`.
-- Sets a Content-Security-Policy that allows scripts only from this site.
+
+`proxy.conf.json` is only for `npm start` (`ng serve`); the image does not use it.
 
 ---
 
