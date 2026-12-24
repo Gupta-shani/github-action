@@ -80,6 +80,6 @@ jobs:
           tags: ${{vars.DOCKERHUB_USERNAME}}/gis-web:latest
 
   deploy:
-    need: [frontend,backend]
+    needs: [frontend,backend]
     uses: ./.github/workflows/CD.yml
     secrets: inherit
