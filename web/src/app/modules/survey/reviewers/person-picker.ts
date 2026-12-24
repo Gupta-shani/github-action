@@ -55,10 +55,13 @@ const PAUSE_MS = 250;
             class="max-h-56 overflow-auto rounded-[10px] border border-line bg-surface p-1 shadow-lg"
           >
             @for (person of found(); track person.userId; let at = $index) {
-              <!-- mousedown keeps the focus in the box, so picking with the mouse does not close the list first -->
+              <!-- mousedown keeps the focus in the box, so picking with the mouse does not close the list first; the keys are
+                   handled by the box, which keeps the focus -->
+              <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
               <li
                 [id]="id + '-option-' + at"
                 role="option"
+                tabindex="-1"
                 class="cursor-pointer rounded-md px-2.5 py-1.5 text-sm hover:bg-hover"
                 [class.bg-tint]="at === active()"
                 [attr.aria-selected]="at === active()"

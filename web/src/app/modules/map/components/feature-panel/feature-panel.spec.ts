@@ -166,7 +166,7 @@ describe('FeaturePanel', () => {
     expect(render({ detail: FEATURE }).el.textContent).not.toContain('Change plot');
     const { fixture, el } = render({ detail: FEATURE, canChange: true });
     const asked: string[] = [];
-    fixture.componentInstance.change.subscribe((kind) => asked.push(kind));
+    fixture.componentInstance.plotChange.subscribe((kind) => asked.push(kind));
     const buttons = [...el.querySelectorAll('button')];
     expect(buttons.map((b) => b.textContent!.trim())).not.toContain('Boundary');
     for (const text of ['Split', 'Merge']) {

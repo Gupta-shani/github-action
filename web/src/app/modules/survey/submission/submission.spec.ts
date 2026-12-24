@@ -264,7 +264,7 @@ describe('Survey page', () => {
   it('clears the review of one survey while another loads, and drops a late answer and photo of the first', async () => {
     const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:photo');
     const params = new BehaviorSubject(convertToParamMap({ id: '5' }));
-    const { http, el, settle, button } = mount(Submission, [
+    const { http, settle, button } = mount(Submission, [
       { provide: ActivatedRoute, useValue: { paramMap: params } },
     ]);
     http.expectOne('/api/v1/survey/submissions/5').flush(detail());

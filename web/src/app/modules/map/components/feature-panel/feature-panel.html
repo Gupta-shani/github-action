@@ -109,10 +109,10 @@
         [attr.aria-label]="t('Change this plot')"
       >
         <span class="text-xs font-semibold text-muted">{{ t('Change plot') }}:</span>
-        <button type="button" class="btn-sm" (click)="change.emit('SPLIT')">
+        <button type="button" class="btn-sm" (click)="plotChange.emit('SPLIT')">
           {{ t('Split') }}
         </button>
-        <button type="button" class="btn-sm" (click)="change.emit('MERGE')">
+        <button type="button" class="btn-sm" (click)="plotChange.emit('MERGE')">
           {{ t('Merge') }}
         </button>
       </div>

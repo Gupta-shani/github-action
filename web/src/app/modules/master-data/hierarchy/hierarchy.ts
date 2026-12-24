@@ -29,7 +29,10 @@ const KINDS: Record<Kind, { level: number; nodeType: string }> = {
 const kindOf = (node: NodeEntry): Kind => (node.level === KINDS.zone.level ? 'zone' : 'Project');
 
 /** The form: a new zone or Project, or the node being edited. */
-type Form = { kind: Kind; node: NodeEntry | null };
+interface Form {
+  kind: Kind;
+  node: NodeEntry | null;
+}
 
 /**
  * Zones (level 2) and their Projects (level 3). The authority above them (level 1) is set up once and is not shown:

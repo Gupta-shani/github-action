@@ -282,7 +282,7 @@ describe('Access management page', () => {
   });
 
   it('ends a whole placement only after the confirmation, then reads the list again', async () => {
-    const { http, el, fixture, settle, rows, answer } = await setup();
+    const { http, el, fixture, rows, answer } = await setup();
     el.querySelector<HTMLButtonElement>(
       'button[aria-label="Make Asha Rao inactive in Prayagraj › Pda Zone 1"]',
     )!.click();

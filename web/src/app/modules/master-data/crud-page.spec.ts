@@ -22,7 +22,9 @@ class TestPage extends CrudPage<string> {
   protected fetch(): Promise<string[]> {
     return new Promise((resolve, reject) => this.answers.push({ resolve, reject }));
   }
-  protected fill(): void {}
+  protected fill(): void {
+    // The form of this test page has nothing to fill.
+  }
   protected store(row: string | 'new'): Promise<unknown> {
     this.stored.push(row);
     return Promise.resolve();

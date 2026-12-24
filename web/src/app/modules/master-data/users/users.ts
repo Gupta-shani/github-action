@@ -25,7 +25,10 @@ const USERNAME_MAX_LENGTH = 20;
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 64;
 
-type Action = { kind: 'reset' | 'deactivate' | 'activate'; user: UserRow };
+interface Action {
+  kind: 'reset' | 'deactivate' | 'activate';
+  user: UserRow;
+}
 
 /** How each status is shown: its words and the theme colours of its chip; the other statuses need attention. */
 const STATUS: Record<UserRow['status'], { label: Key; chip: string }> = {

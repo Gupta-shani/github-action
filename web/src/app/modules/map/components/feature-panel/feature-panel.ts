@@ -30,7 +30,7 @@ export class FeaturePanel {
   readonly canChange = input(false);
   /** The plot number may be typed here (not hidden from the person): divide and join need it. */
   readonly numbers = input(true);
-  readonly change = output<'SPLIT' | 'MERGE'>();
+  readonly plotChange = output<'SPLIT' | 'MERGE'>();
   readonly zoom = output<void>();
   readonly table = output<void>();
   readonly step = output<1 | -1>();

@@ -674,7 +674,7 @@
           </div>
         }
 
-        <div class="relative" (keydown.escape)="basemapOpen.set(false)">
+        <div role="presentation" class="relative" (keydown.escape)="basemapOpen.set(false)">
           <button
             type="button"
             class="map-btn"
@@ -760,7 +760,7 @@
             [count]="hits().length"
             [canChange]="canChangeDetail()"
             [numbers]="numbersShown()"
-            (change)="startChange($event)"
+            (plotChange)="startChange($event)"
             (zoom)="zoomToDetail()"
             (table)="openDetailTable()"
             (step)="stepHit($event)"

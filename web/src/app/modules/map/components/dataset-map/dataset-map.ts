@@ -219,7 +219,11 @@ const NO_FILTERS: RuleCondition[] = [];
           </section>
         }
       </div>
-      <div class="absolute right-3 bottom-8" (keydown.escape)="basemapOpen.set(false)">
+      <div
+        role="presentation"
+        class="absolute right-3 bottom-8"
+        (keydown.escape)="basemapOpen.set(false)"
+      >
         <button
           type="button"
           class="map-btn !w-auto gap-2 px-3 text-[0.8125rem] font-semibold"

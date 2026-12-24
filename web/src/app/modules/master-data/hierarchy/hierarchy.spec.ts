@@ -141,7 +141,7 @@ describe('Hierarchy page', () => {
   });
 
   it('lists zones and Projects only, each with its zone, code and path', async () => {
-    const { el, rows } = await setup();
+    const { rows } = await setup();
     expect(rows()).toEqual([
       ['1', 'Project 1 (Z1)', 'Pda Zone 1 → Project 1 (Z1)'],
       ['2', 'Project 2 (Z1)', 'Pda Zone 1 → Project 2 (Z1)'],

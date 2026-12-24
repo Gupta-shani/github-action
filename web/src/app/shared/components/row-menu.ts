@@ -41,6 +41,7 @@ let next = 0;
       #panel
       popover="auto"
       role="menu"
+      tabindex="-1"
       class="row-menu"
       [id]="id"
       (toggle)="toggled($event)"

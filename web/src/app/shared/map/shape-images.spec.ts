@@ -15,15 +15,16 @@ describe('drawShapesOnDemand', () => {
         added.push(`${id}:${options.sdf}`),
     } as unknown as MapLibreMap;
     // jsdom has no canvas: a blank one is enough to see the image being made.
+    const draw = () => undefined;
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      scale() {},
-      beginPath() {},
-      arc() {},
-      moveTo() {},
-      lineTo() {},
-      rect() {},
-      closePath() {},
-      fill() {},
+      scale: draw,
+      beginPath: draw,
+      arc: draw,
+      moveTo: draw,
+      lineTo: draw,
+      rect: draw,
+      closePath: draw,
+      fill: draw,
       getImageData: (_x: number, _y: number, w: number, h: number) => ({
         data: new Uint8ClampedArray(w * h * 4),
       }),
