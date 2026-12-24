@@ -18,7 +18,7 @@ jobs:
       - name: Docker Login
         uses: docker/login-action@v4
         with:
-          user: ${{vars.DOCKERHUB_USERNAME}}
+          username: ${{vars.DOCKERHUB_USERNAME}}
           password: ${{secrets.DOCKERHUB_TOKEN}}
       
       - name: Deploy the containers with Docker Compose
