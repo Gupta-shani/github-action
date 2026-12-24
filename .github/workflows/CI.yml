@@ -5,7 +5,6 @@ name: CI
 on:
   push:
     branches: [github-action-self-hosted]
-
 jobs:
   backend:
     runs-on: ubuntu-latest
