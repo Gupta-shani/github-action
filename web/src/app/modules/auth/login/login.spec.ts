@@ -3,9 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { tab } from '../../../core/tab-session';
 import { Login } from './login';
 
 describe('Login', () => {
+  // The spec files of one worker share a window: a tab left signed in still answers its pagehide in the next file.
+  afterEach(() => tab.signOut());
+
   async function submitCredentials(next?: string) {
     TestBed.configureTestingModule({
       providers: [

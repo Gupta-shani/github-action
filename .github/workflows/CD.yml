@@ -14,8 +14,17 @@ jobs:
       COMPOSE_PROFILES: db
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Create env file
-        run: echo "$API_ENV" > api/.env
+        run: |
+          if [ -z "${API_ENV//[[:space:]]/}" ]; then
+            echo "secrets.API_ENV is missing or empty" >&2
+            exit 1
+          fi
+          printf '%s\n' "$API_ENV" > api/.env
+          chmod 600 api/.env
         env:
           API_ENV: ${{secrets.API_ENV}}
 
@@ -25,7 +34,13 @@ jobs:
           username: ${{vars.DOCKERHUB_USERNAME}}
           password: ${{secrets.DOCKERHUB_TOKEN}}
 
-      - name: Deploy the containers with Docker Compose
+      - name: Pull images
+        run: docker compose pull
+
+      - name: Start database and apply migrations
         run: |
-          docker compose pull
-          docker compose up -d
+          docker compose up -d --wait db
+          docker compose run -T --rm --no-deps api npm run db:setup
+
+      - name: Deploy containers
+        run: docker compose up -d --wait
