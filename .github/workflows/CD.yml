@@ -25,14 +25,7 @@ jobs:
           username: ${{vars.DOCKERHUB_USERNAME}}
           password: ${{secrets.DOCKERHUB_TOKEN}}
 
-      - name: Pull new images
-        run: docker compose pull
-
-      - name: Start database
-        run: docker compose up -d --wait db
-
-      - name: Create tables
-        run: docker compose run --rm --no-deps api npm run db:setup
-
-      - name: Start all containers
-        run: docker compose up -d
+      - name: Deploy the containers with Docker Compose
+        run: |
+          docker compose pull
+          docker compose up -d
