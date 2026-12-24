@@ -19,11 +19,11 @@ describe('Login', () => {
         ...(next === undefined
           ? []
           : [
-              {
-                provide: ActivatedRoute,
-                useValue: { snapshot: { queryParamMap: convertToParamMap({ next }) } },
-              },
-            ]),
+            {
+              provide: ActivatedRoute,
+              useValue: { snapshot: { queryParamMap: convertToParamMap({ next }) } },
+            },
+          ]),
       ],
     });
     const fixture = TestBed.createComponent(Login);
