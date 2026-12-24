@@ -1,7 +1,64 @@
+# The whole portal: the API, the web app and the services they need. Run it from this folder:
+#   docker compose --env-file api/.env up -d --build          everything (the database is the one on this host)
+#   docker compose --env-file api/.env up -d redis martin seaweedfs gdal      only the services, to start api and web by hand
+# api and web use the host network because PostgreSQL listens on 127.0.0.1 of the host only: every address in api/.env
+# then means the same in a container as it does for an API started by hand.
 name: gis-portal
 
 services:
+  # NestJS API. The image has GDAL inside, so it does not use the gdal service below.
+  api:
+    build: ./api
+    image: gis-api:local
+    network_mode: host
+    env_file: ./api/.env
+    environment:
+      # The image says production, which refuses SMS_PROVIDER=console and the fixed OTP. On a server: NODE_ENV=production.
+      NODE_ENV: ${NODE_ENV:-development}
+      # Only the web container (same host network) talks to the API.
+      API_HOST: 127.0.0.1
+      GDAL_RUNNER: local
+      UPLOAD_TMP_DIR: /app/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+      martin:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/api/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    restart: unless-stopped
+
+  # The built Angular app on nginx, which passes /api to the API. http://localhost:4200 (WEB_PORT names another port;
+  # CORS_ORIGIN in api/.env must be the address the browser uses).
+  web:
+    build: ./web
+    image: gis-web:local
+    network_mode: host
+    environment:
+      WEB_LISTEN: 127.0.0.1:${WEB_PORT:-4200}
+      API_UPSTREAM: 127.0.0.1:${PORT:?run with --env-file api/.env}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://$${WEB_LISTEN}/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  # Only with --profile db: the portal normally uses the PostgreSQL of the host, which already has port ${DB_PORT}.
   db:
+    profiles: ["db"]
     image: postgis/postgis:17-3.5
     environment:
       POSTGRES_USER: ${DB_OWNER_USER}
@@ -40,8 +97,8 @@ services:
       DB_NAME: ${DB_NAME}
       DB_TILES_PASSWORD: ${DB_TILES_PASSWORD}
     volumes:
-      - ./martin.yaml:/config/martin.yaml:ro
-      - ./fonts:/fonts:ro
+      - ./api/martin.yaml:/config/martin.yaml:ro
+      - ./api/fonts:/fonts:ro
     # The image's own check asks port 3000 (Martin's default); here Martin listens on 3010 (martin.yaml).
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3010/health"]
@@ -50,9 +107,11 @@ services:
       retries: 3
     restart: unless-stopped
 
-  # The GDAL tools (reading uploads, writing exports). The API runs them with `docker exec` in this standing container:
-  # no network, read-only root, no capabilities, and only the upload work directory to look at.
+  # Only for an API started by hand (GDAL_RUNNER=docker): the GDAL tools, for reading uploads and writing exports. That API
+  # runs them with `docker exec` in this standing container: no network, read-only root, no capabilities, and only the
+  # upload work directory to look at.
   gdal:
+    profiles: ["gdal"]
     # Pinned to the image the portal was tested with (GDAL 3.14); GDAL_IMAGE in .env may name another to try.
     image: ${GDAL_IMAGE:-ghcr.io/osgeo/gdal:ubuntu-full-latest@sha256:b3c956c3b4139a369b20cd25d05eb9a2fd6c7622dc86cde958c9352bdba6a463}
     command: ["sleep", "infinity"]
@@ -70,23 +129,6 @@ services:
     mem_limit: 4g
     pids_limit: 512
     init: true
-    restart: unless-stopped
-
-  # Front proxy: TLS + HTTP/2, serves the built web app and passes /api to the API (see deploy/nginx.conf.template).
-  # For development on this machine, with the API started by hand. Production: deploy/docker-compose.prod.yml.
-  # Build the web app first (cd web && npx ng build); start with:  docker compose --profile front up -d front
-  front:
-    image: nginx:alpine
-    profiles: ["front"]
-    network_mode: host
-    environment:
-      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
-      API_UPSTREAM: 127.0.0.1:${PORT}
-      PUBLIC_HTTPS_PORT: "8443"
-    volumes:
-      - ../deploy/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
-      - ../deploy/certs:/etc/nginx/certs:ro
-      - ../web/dist/gis/browser:/usr/share/nginx/html:ro
     restart: unless-stopped
 
   # Object store for the original uploaded files (SeaweedFS master + volume + filer in one process).

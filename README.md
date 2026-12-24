@@ -13,7 +13,7 @@ Angular web app (`web/`) and NestJS API on Fastify (`api/`), on PostgreSQL + Pos
 | Martin 1.16 | Vector tiles from `gis.layer_mvt`, map fonts | Docker, 127.0.0.1:3010 |
 | SeaweedFS | The original uploaded files | Docker, 127.0.0.1:8899 |
 | GDAL | Reads uploads and writes Shapefile/KML exports, in a standing container with no network (`docker exec`) | Docker, service `gdal` |
-| Front proxy | TLS + HTTP/2, serves the built web app, passes `/api` to the API (`deploy/nginx.conf.template`) | Docker, service `front`, `https://localhost:8443` |
+| Web in Docker | nginx with the built web app, passes `/api` to the API (`web/nginx.conf.template`) | Docker, service `web`, `http://localhost:4200` |
 
 ## First run
 
@@ -24,7 +24,7 @@ cp .env.example .env        # fill it in: DB_HOST/DB_PORT/DB_NAME, the owner, th
 npm run db:migrate -- --create
 
 # 2. Services
-docker compose up -d redis martin seaweedfs gdal      # .env: HOST_UID / HOST_GID = the user the API runs as (id -u, id -g)
+(cd .. && docker compose --env-file api/.env up -d redis martin seaweedfs gdal)      # .env: HOST_UID / HOST_GID = the user the API runs as (id -u, id -g)
 
 # 3. API and web (Node 24)
 npm install && npm run start:dev
@@ -130,12 +130,12 @@ cd api && npm test                      # unit tests
 cd web && npx ng test --watch=false     # unit tests
 ```
 
-## The front proxy, and measuring speed
+## The whole portal in Docker, and measuring speed
 
 ```bash
-cd web && npx ng build                       # the production build
-cd ../deploy && ./make-dev-cert.sh           # a self-signed certificate for this machine
-cd ../api && docker compose --profile front up -d front     # https://localhost:8443
+# from the root of the repository; the base image needs `docker login dhi.io` once
+docker compose --env-file api/.env up -d --build     # http://localhost:4200 (stop `npm start` first, or set WEB_PORT)
+docker compose --env-file api/.env ps                # api and web report "healthy"
 ```
 
 To time one action by hand: the map element (`[role=application]`) carries `data-layers-drawn` and `data-map-idle`,

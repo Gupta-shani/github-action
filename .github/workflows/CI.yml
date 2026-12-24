@@ -1,14 +1,13 @@
 # goal need to clone and lint code then build and push to dockerhub 
 
-name: ci-ui-api
+name: CI
 
 on:
   push:
     branches: [github-action-self-hosted]
-#api
 
 jobs:
-  run-linter:
+  backend:
     runs-on: ubuntu-latest
     steps: 
       - name: checkout
@@ -31,29 +30,20 @@ jobs:
         run: npm run format
         working-directory: api
         
-
-  build-push:
-    needs: [run-linter]
-    runs-on: ubuntu-latest
-    steps:
-    -  name: checkout
-       uses: actions/checkout@v7
-
-    - name: Docker Login 
-      uses: docker/login-action@v4
-      with:
-        username: ${{vars.DOCKERHUB_USERNAME}}
-        password: ${{secrets.DOCKERHUB_TOKEN}}
+      - name: Docker Login 
+        uses: docker/login-action@v4
+        with:
+          username: ${{vars.DOCKERHUB_USERNAME}}
+          password: ${{secrets.DOCKERHUB_TOKEN}}
    
-    - name: building-and-pushing
-      uses: docker/build-push-action@v7
-      with:
-        context: ./api
-        push: true 
-        tags: ${{vars.DOCKERHUB_USERNAME}}/gis-api:latest
+      - name: building-and-pushing
+        uses: docker/build-push-action@v7
+        with:
+          context: ./api
+          push: true 
+          tags: ${{vars.DOCKERHUB_USERNAME}}/gis-api:latest
 
-# # UI
-  run-linter-ui:
+  frontend:
     runs-on: ubuntu-latest
     steps: 
       - name: checkout
@@ -76,22 +66,20 @@ jobs:
         run: npm run lint
         working-directory: web
         
-  build-push-ui:
-    needs: [run-linter-ui]
-    runs-on: ubuntu-latest
-    steps:
-    -  name: checkout
-       uses: actions/checkout@v7
+      - name: Docker Login 
+        uses: docker/login-action@v4
+        with:
+          username: ${{vars.DOCKERHUB_USERNAME}}
+          password: ${{secrets.DOCKERHUB_TOKEN}}
 
-    - name: Docker Login 
-      uses: docker/login-action@v4
-      with:
-        username: ${{vars.DOCKERHUB_USERNAME}}
-        password: ${{secrets.DOCKERHUB_TOKEN}}
-   
-    - name: building-and-pushing
-      uses: docker/build-push-action@v7
-      with:
-        context: ./web
-        push: true 
-        tags: ${{vars.DOCKERHUB_USERNAME}}/gis-api:latest
+      - name: building-and-pushing
+        uses: docker/build-push-action@v7
+        with:
+          context: ./web
+          push: true 
+          tags: ${{vars.DOCKERHUB_USERNAME}}/gis-web:latest
+
+  deploy:
+    need: [frontend,backend]
+    uses: ./.github/workflows/CD.yml
+    secrets: inherit

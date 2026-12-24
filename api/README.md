@@ -66,7 +66,7 @@ cp .env.example .env            # fill it in (next section): DB_*, the owner, th
 npm run db:migrate -- --create
 
 # 2. Services
-docker compose up -d redis martin seaweedfs gdal
+(cd .. && docker compose --env-file api/.env up -d redis martin seaweedfs gdal)
 
 # 3. API
 npm install && npm run start:dev
@@ -137,16 +137,17 @@ Check that the API is up with `GET /api/v1/health`. It needs no login, runs `SEL
 
 ## Services (`docker-compose.yml`)
 
-Compose project `gis-portal`. Ports are bound to `127.0.0.1` only.
+The file is in the root of the repository; run it from there with `--env-file api/.env`. Compose project `gis-portal`. Ports are bound to `127.0.0.1` only.
 
 | Service | Image | Notes |
 | --- | --- | --- |
-| `db` | `postgis/postgis:17-3.5` | Port `${DB_PORT}`, volume `pgdata`. The repository README describes a PostgreSQL 18 database on the host instead |
+| `api` | built from `api/Dockerfile` | Host network, port `${PORT}` on `127.0.0.1`. Reads `api/.env`; GDAL is inside the image (`GDAL_RUNNER=local`) |
+| `web` | built from `web/Dockerfile` | Host network, `http://localhost:4200` (`WEB_PORT`). nginx with the built web app; passes `/api` to the API |
+| `db` | `postgis/postgis:17-3.5` | Only with `--profile db`. Port `${DB_PORT}`, volume `pgdata`. The repository README describes a PostgreSQL 18 database on the host instead |
 | `redis` | `redis:8-alpine` | Nothing kept on disk (`--save "" --appendonly no`). Port `${REDIS_PORT}` |
-| `martin` | `ghcr.io/maplibre/martin:1.16.0` | Host network. Uses `martin.yaml`, the `DB_*` values and `./fonts` |
-| `gdal` | `${GDAL_IMAGE}` | Stays running (`sleep infinity`). It has no network, a read-only root, all capabilities dropped, 4 GB memory and 512 pids. Runs as `${HOST_UID}:${HOST_GID}`, with `${UPLOAD_TMP_DIR}` mounted as `/work` |
+| `martin` | `ghcr.io/maplibre/martin:1.16.0` | Host network. Uses `api/martin.yaml`, the `DB_*` values and `api/fonts` |
+| `gdal` | `${GDAL_IMAGE}` | Only for an API started by hand: started when named, or with `--profile gdal`. Stays running (`sleep infinity`). It has no network, a read-only root, all capabilities dropped, 4 GB memory and 512 pids. Runs as `${HOST_UID}:${HOST_GID}`, with `${UPLOAD_TMP_DIR}` mounted as `/work` |
 | `seaweedfs` | `chrislusf/seaweedfs:4.53` | Master, volume and filer in one process. Port `${SEAWEEDFS_PORT}`, volume `seaweed` |
-| `front` | `nginx:alpine` | Only with `--profile front`. TLS proxy on 8443 that serves `../web/dist/gis/browser` and passes `/api` to `127.0.0.1:${PORT}` |
 
 **`martin.yaml`**
 - Listens on `127.0.0.1:3010`, with Martin's own cache off (`cache_size_mb: 0`, because the API caches tiles).

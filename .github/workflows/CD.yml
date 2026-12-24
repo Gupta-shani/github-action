@@ -1,0 +1,26 @@
+# Goal: To deploy the built images from CI Steps once the CI Worklow is Succeeded
+
+name: CD 
+
+on: workflow_call
+
+jobs: 
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Copy Env 
+        run: cp .env.example .env
+
+      - name: Docker Login
+        uses: docker/login-action@v4
+        with:
+          user: ${{vars.DOCKERHUB_USERNAME}}
+          password: ${{secrets.DOCKERHUB_TOKEN}}
+      
+      - name: Deploy the containers with Docker Compose
+        run: |
+          docker compose pull
+          docker compose up -d
