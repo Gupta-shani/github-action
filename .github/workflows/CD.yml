@@ -13,6 +13,7 @@ jobs:
 
       - name: Copy Env 
         run: cp .env.example .env
+        working-directory: api
 
       - name: Docker Login
         uses: docker/login-action@v4
