@@ -5,9 +5,9 @@ name: CI
 on:
   push:
     branches: [github-action-self-hosted]
-     paths:
+    paths:
       - '**'
-      - '!.github/workflows'
+      - '! /.github/workflows'
 jobs:
   backend:
     runs-on: ubuntu-latest
