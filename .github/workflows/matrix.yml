@@ -6,33 +6,33 @@ on:
   workflow_dispatch
 
 jobs:
-  
+ 
   lint-frontend:
-  runs-on: ubuntu-latest
-  stratgy:
-    matrix:
-      node-versions: [22,23,24]
-  steps:
-    - name: Clone code
-      uses: actions/checkout@v7
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-versions: [22,23,24]
+    steps:
+      - name: Clone code
+        uses: actions/checkout@v7
+      
+      - name: Set up node js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{matrix.node-versions}}
+      
+      - name: Installing dependency
+        run: npm ci
+        working-directory: web
+  
+      - name: Run Test
+        run: npm run test
+        working-directory: web
+      
+      - name: Run Linter 
+        run: npm run lint
+        working-directory: web
     
-    - name: Set up node js
-      uses: actions/setup-node@v7
-      with:
-        node-version: ${{matrix.node-versions}}
-    
-    - name: Installing dependency
-      run: npm ci
-      working-directory: web
-
-    - name: Run Test
-      run: npm run test
-      working-directory: web
-    
-    - name: Run Linter 
-      run: npm run lint
-      working-directory: web
-
   lint-backend:
     runs-on: ubuntu-latest
     steps:
@@ -55,10 +55,10 @@ jobs:
       - name: Run Formatter 
         run: npm run format
         working-directory: api
-
+  
   build-and-push:
     runs-on: ubuntu-latest
-    stratgy:
+    strategy:
       matrix:
         directory: ['web','api']      
     
@@ -74,8 +74,8 @@ jobs:
       
       - name: build and push
         uses: docker/build-push-action@v7
-        context: ./${{matrix.directory}}
         with:
+          context: ./${{matrix.directory}}
           push: true
           tags: ${{vars.DOCKERHUB_USERNAME}}/gis-${{matrix.directory}}:latest
 
